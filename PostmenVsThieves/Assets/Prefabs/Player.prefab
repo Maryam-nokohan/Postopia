@@ -193,7 +193,7 @@ GameObject:
   - component: {fileID: 4666145970359171619}
   - component: {fileID: 1611392202643008700}
   - component: {fileID: 8326260218339232829}
-  - component: {fileID: 4636855003518789928}
+  - component: {fileID: 6151911336909463476}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -356,7 +356,7 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   climbing: 0
---- !u!114 &4636855003518789928
+--- !u!114 &6151911336909463476
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}

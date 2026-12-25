@@ -14,9 +14,9 @@ public partial class Player {
         if (Input.GetKeyDown(KeyCode.M)) fullMap = !fullMap;
         float w = 220f / Screen.width, h = 220f / Screen.height;
         map.rect = fullMap ? new Rect(0, 0, 1, 1) : new Rect(1 - w - .01f, 1 - h - .015f, w, h);
-        map.orthographicSize = fullMap ? Mathf.Max(150, 225 / map.aspect) : 35;
+        map.orthographicSize = fullMap ? Mathf.Max(240, 240 / map.aspect) : 35;
         map.farClipPlane = 500;
-        map.transform.position = fullMap ? new Vector3(-15, 200, 85) : transform.position + Vector3.up * 60;
+        map.transform.position = fullMap ? new Vector3(0, 250, 0) : transform.position + Vector3.up * 90;
     }
     static void Fill(Rect r, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = old; }
     static void Card(Rect r, string text, Color accent) {
@@ -47,10 +47,13 @@ public partial class Player {
             foreach (var p in FindObjectsOfType<Player>())
                 if (p != this && p.IsPostman == IsPostman) Dot(p.transform.position, team, "Teammate");
         }
+        if (fullMap)
+            foreach (var t in FindObjectsOfType<Trap>())
+                if (t.kind != TrapKind.Car) Dot(t.transform.position, t.kind == TrapKind.JumpPad ? Orange : t.kind == TrapKind.Boost ? Color.cyan : Sky, "");
         Dot(transform.position, Color.white, "YOU");
         if (fullMap) {
-            string[] names = { "Jump pad", "Speed boost", "Mud (slow)", "Shock / hunter (drop package)", "Updraft fan", "Vanishing platform", "Teleporter", "Moving car (knocks up)", "Delivery" };
-            Color[] cols = { Orange, Color.cyan, Brown, Color.red, Sky, Teal, Purple, Color.white, Color.green };
+            string[] names = { "Jump pad", "Speed boost", "Geyser (lifts you)", "Hunter (drop package)", "Moving car / train (knocks up)", "Delivery" };
+            Color[] cols = { Orange, Color.cyan, Sky, Color.red, Color.white, Color.green };
             Fill(new Rect(10, 10, 230, 30 + names.Length * 20), Dark); GUI.Label(new Rect(20, 14, 200, 22), "LEGEND  (M to close)");
             for (int i = 0; i < names.Length; i++) { Fill(new Rect(20, 40 + i * 20, 12, 12), cols[i]); GUI.Label(new Rect(40, 35 + i * 20, 200, 22), names[i]); }
             return;

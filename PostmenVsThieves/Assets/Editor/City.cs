@@ -1,154 +1,240 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.Rendering;
+// Zap City: rebuilds the Blender city (mar_city.blend) from Assets/ZapCity/Data/city.zcity.
 public static class City {
+    const string Base = "Assets/ZapCity/", Gen = Base + "Generated/";
+    static readonly string[] OldRoots = { "Downtown", "UpperTown", "Underground", "LowerCity", "CyberDecor", "City" };
     static Transform root;
-    static Color C(float r, float g, float b) => new(r, g, b);
-    static readonly Color Asphalt = C(.13f, .13f, .15f), Walk = C(.55f, .55f, .55f), Line = C(.8f, .8f, .7f), Orange = C(1, .5f, 0),
-        Purple = C(.5f, 0, 1), Brown = C(.35f, .2f, .05f), Teal = C(0, .55f, .55f), Sky = C(.6f, .8f, 1), Wall = C(.3f, .3f, .36f);
-    static void Area(string n) => root = new GameObject(n).transform;
-    static GameObject Box(string n, Vector3 p, Vector3 s, Color c) {
-        var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = n;
-        g.transform.SetParent(root); g.transform.position = p; g.transform.localScale = s;
-        var path = "Assets/Materials/" + ColorUtility.ToHtmlStringRGB(c) + ".mat";
-        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
-        if (!m) { m = new Material(Shader.Find("Standard")) { color = c }; AssetDatabase.CreateAsset(m, path); }
+    static readonly Dictionary<string, Material> extra = new();
+
+    [MenuItem("PvT/Install Zap City")]
+    static void Install() {
+        if (!EditorUtility.DisplayDialog("Zap City", "Replace the old city in Game.unity with the new one?\nPlayer and Game prefabs are kept.", "Replace", "Cancel")) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        var scene = EditorSceneManager.OpenScene("Assets/Scenes/Game.unity");
+        Build();
+        EditorSceneManager.MarkSceneDirty(scene);
+        EditorSceneManager.SaveScene(scene);
+        AssetDatabase.SaveAssets();
+        EditorUtility.DisplayDialog("Zap City", "Done. Press Play, then Host.", "OK");
+    }
+
+    public static void Build() {
+        foreach (var g in UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetRootGameObjects())
+            if (OldRoots.Contains(g.name)) Object.DestroyImmediate(g);
+        PlayerSettings.colorSpace = ColorSpace.Linear;
+        extra.Clear();
+        AssetDatabase.DeleteAsset(Base + "Generated");
+        AssetDatabase.CreateFolder("Assets/ZapCity", "Generated");
+        root = new GameObject("City").transform;
+        var marks = new List<(string name, Vector3 pos)>();
+        using (var r = new BinaryReader(File.OpenRead(Base + "Data/city.zcity"))) {
+            var mats = ReadMaterials(r);
+            var meshes = ReadMeshes(r, mats);
+            ReadObjects(r, meshes);
+            int n = r.ReadInt32();
+            for (int i = 0; i < n; i++) marks.Add((r.ReadString(), Vec(r)));
+        }
+        Gameplay(marks);
+        Look(marks);
+        AssetDatabase.SaveAssets();
+    }
+
+    static Vector3 Vec(BinaryReader r) => new(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+    static Color Rgb(Vector3 v) => new(v.x, v.y, v.z, 1);
+
+    static List<Material> ReadMaterials(BinaryReader r) {
+        var list = new List<Material>();
+        int n = r.ReadInt32();
+        for (int i = 0; i < n; i++) {
+            string name = r.ReadString(); int kind = r.ReadInt32(); string tex = r.ReadString();
+            var col = Rgb(Vec(r)); float metal = r.ReadSingle(), smooth = r.ReadSingle(); var emit = Vec(r) * .8f;
+            var shader = Shader.Find(kind == 1 ? "ZapCity/Wall" : kind == 2 ? "ZapCity/Wet" : "Standard");
+            var m = new Material(shader) { name = name, color = col, enableInstancing = true };
+            var t = tex == "" ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(Base + "Art/" + tex + ".png");
+            if (t) m.mainTexture = t;
+            if (kind == 0) {
+                m.SetFloat("_Metallic", metal); m.SetFloat("_Glossiness", smooth);
+                if (emit.sqrMagnitude > 0) {
+                    m.EnableKeyword("_EMISSION"); m.SetVector("_EmissionColor", emit);
+                    if (t && name == "glyph") m.SetTexture("_EmissionMap", t);
+                    m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                }
+            }
+            AssetDatabase.CreateAsset(m, Gen + name + ".mat");
+            list.Add(m);
+        }
+        return list;
+    }
+
+    static List<(Mesh mesh, Material[] mats)> ReadMeshes(BinaryReader r, List<Material> mats) {
+        var list = new List<(Mesh, Material[])>();
+        string path = Gen + "CityMeshes.asset"; bool first = true;
+        int n = r.ReadInt32();
+        for (int i = 0; i < n; i++) {
+            var mesh = new Mesh { name = r.ReadString() };
+            int count = r.ReadInt32();
+            var p = new Vector3[count]; var nor = new Vector3[count]; var uv = new Vector2[count];
+            for (int v = 0; v < count; v++) { p[v] = Vec(r); nor[v] = Vec(r); uv[v] = new Vector2(r.ReadSingle(), r.ReadSingle()); }
+            if (count > 65535) mesh.indexFormat = IndexFormat.UInt32;
+            mesh.vertices = p; mesh.normals = nor; mesh.uv = uv;
+            int subs = r.ReadInt32(); mesh.subMeshCount = subs;
+            var used = new Material[subs];
+            for (int s = 0; s < subs; s++) {
+                used[s] = mats[r.ReadInt32()];
+                var tri = new int[r.ReadInt32()];
+                for (int k = 0; k < tri.Length; k++) tri[k] = r.ReadInt32();
+                mesh.SetTriangles(tri, s);
+            }
+            mesh.RecalculateBounds();
+            if (first) { AssetDatabase.CreateAsset(mesh, path); first = false; }
+            else AssetDatabase.AddObjectToAsset(mesh, path);
+            list.Add((mesh, used));
+        }
+        return list;
+    }
+
+    static void ReadObjects(BinaryReader r, List<(Mesh mesh, Material[] mats)> meshes) {
+        var train = new GameObject("Train").transform; train.SetParent(root);
+        var geo = new GameObject("Geometry").transform; geo.SetParent(root);
+        int n = r.ReadInt32();
+        for (int i = 0; i < n; i++) {
+            var g = new GameObject(r.ReadString());
+            var (mesh, mats) = meshes[r.ReadInt32()];
+            var pos = Vec(r); var rot = new Quaternion(r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle()); var scale = Vec(r);
+            int flags = r.ReadInt32();
+            g.transform.SetParent(flags == 3 ? train : geo);
+            g.transform.SetPositionAndRotation(pos, rot); g.transform.localScale = scale;
+            g.AddComponent<MeshFilter>().sharedMesh = mesh;
+            g.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            if (flags == 1 || flags == 4) { g.AddComponent<MeshCollider>().sharedMesh = mesh; g.isStatic = true; }
+            if (flags == 4) StairRamp(g.GetComponent<Renderer>().bounds);
+            if (flags == 2 || flags == 3) {
+                var box = g.AddComponent<BoxCollider>(); box.isTrigger = true;
+                box.center = mesh.bounds.center; box.size = mesh.bounds.size;
+                g.AddComponent<Rigidbody>().isKinematic = true;
+                g.AddComponent<Trap>().kind = TrapKind.Car;
+                if (flags == 3) g.transform.position += Vector3.left * 134.5f; // start at the west end of the track
+            }
+        }
+        var m = train.gameObject.AddComponent<Mover>(); m.offset = Vector3.right * 330; m.period = 70;
+    }
+
+    // Drain stairs have 0.5 m steps, so an invisible ramp lets players walk up them.
+    static void StairRamp(Bounds b) {
+        var from = new Vector3(b.min.x - .6f, -20, b.center.z); var to = new Vector3(b.min.x + 23.4f, 0, b.center.z);
+        var g = new GameObject("StairRamp"); g.transform.SetParent(root);
+        g.transform.rotation = Quaternion.FromToRotation(Vector3.right, to - from);
+        g.transform.position = (from + to) / 2 - g.transform.up * .25f;
+        g.AddComponent<BoxCollider>().size = new Vector3(Vector3.Distance(from, to), .5f, 2.9f);
+    }
+
+    static Material Flat(Color c, float glow) {
+        string key = ColorUtility.ToHtmlStringRGB(c) + "_" + (int)(glow * 10);
+        if (extra.TryGetValue(key, out var m)) return m;
+        m = new Material(Shader.Find("Standard")) { color = c };
+        if (glow > 0) { m.EnableKeyword("_EMISSION"); m.SetVector("_EmissionColor", (Vector4)c.linear * glow); }
+        AssetDatabase.CreateAsset(m, Gen + "flat_" + key + ".mat");
+        return extra[key] = m;
+    }
+    static GameObject Shape(PrimitiveType t, string name, Transform parent, Vector3 pos, Vector3 scale, Material m) {
+        var g = GameObject.CreatePrimitive(t); g.name = name;
+        Object.DestroyImmediate(g.GetComponent<Collider>());
+        g.transform.SetParent(parent, false); g.transform.localPosition = pos; g.transform.localScale = scale;
         g.GetComponent<Renderer>().sharedMaterial = m;
         return g;
     }
-    static Vector3 V(float x, float y, float z) => new(x, y, z);
     static Transform Point(string n, Vector3 p) { var g = new GameObject(n); g.transform.SetParent(root); g.transform.position = p; return g.transform; }
-    static void Mark(string n, Vector3 p, Color c) {
-        var t = Point(n, p);
-        var b = Box("Beacon", p + Vector3.up * 5, V(.4f, 4, .4f), c);
-        Object.DestroyImmediate(b.GetComponent<Collider>()); b.transform.SetParent(t);
+    static void Pad(TrapKind kind, string name, Vector3 centre, Vector3 size) {
+        var t = Point(name, centre);
+        var box = t.gameObject.AddComponent<BoxCollider>(); box.isTrigger = true; box.size = size;
+        t.gameObject.AddComponent<Trap>().kind = kind;
     }
-    // Road from a to b (also used for ramps), with a dashed centre line and two sidewalks.
-    static void Road(Vector3 a, Vector3 b) {
-        var rot = Quaternion.LookRotation(b - a); float len = Vector3.Distance(a, b);
-        void Strip(string n, float side, float at, float y, Vector3 size, Color c) =>
-            Box(n, a + rot * V(side, y, at), size, c).transform.rotation = rot;
-        Strip("Road", 0, len / 2, -.2f, V(8, .5f, len), Asphalt);
-        foreach (int s in new[] { -1, 1 }) Strip("Sidewalk", s * 4.6f, len / 2, -.12f, V(1.2f, .5f, len), Walk);
-        for (float d = 3; d < len; d += 6) Strip("Lane", 0, d, .07f, V(.25f, .02f, 2.5f), Line);
-    }
-    static void Pad(TrapKind kind, Vector3 p, Vector3 size, Color c, Transform to = null) {
-        var g = Box(kind.ToString(), p, size, c);
-        g.GetComponent<Collider>().isTrigger = true;
-        var t = g.AddComponent<Trap>(); t.kind = kind; t.destination = to;
-    }
-    static void Shock(Vector3 p) { var g = Box("ShockPlate", p, V(3, .15f, 3), Color.red); g.tag = "Respawn"; }
-    static void Move(GameObject g, Vector3 offset, float period) { var m = g.AddComponent<Mover>(); m.offset = offset; m.period = period; }
-    static void Car(Vector3 from, Vector3 to, float period, bool alongX) {
-        var g = Box("Car", from + Vector3.up * .9f, alongX ? V(4, 1.5f, 2) : V(2, 1.5f, 4), Color.white);
-        g.GetComponent<Collider>().isTrigger = true; g.AddComponent<Trap>().kind = TrapKind.Car;
-        Move(g, to - from, period);
-    }
-    static void Tower(Vector3 basePos, float w, float h, float d, Color c) {
-        Box("Building", basePos + V(0, h / 2, 0), V(w, h, d), c);
-    }
-    public static void Build() {
-        Downtown(); UpperTown(); Underground(); LowerCity();
-    }
-    static void PostOffice() {
-        Box("PO_Back", V(-53, 3, -15), V(1, 6, 16), Color.blue);
-        Box("PO_Side", V(-47, 3, -23), V(12, 6, 1), Color.blue);
-        Box("PO_Side", V(-47, 3, -7), V(12, 6, 1), Color.blue);
-        Box("PO_Roof", V(-47, 6.2f, -15), V(13, .4f, 17), Color.white);
-        Box("PO_Counter", V(-49, .6f, -15), V(1, 1.2f, 6), Color.white);
-        for (int k = -2; k <= 2; k++) Box("Can", V(-49, 1.5f, -15 + k), V(.3f, .6f, .3f), Color.green);
-    }
-    static void Garage(Vector3 p) {
-        Box("GarageWall", p + V(0, 2.5f, 9), V(16, 5, 1), Wall);
-        foreach (int s in new[] { -8, 8 }) Box("GarageWall", p + V(s, 2.5f, 3), V(1, 5, 12), Wall);
-        Box("GarageRoof", p + V(0, 5.2f, 3), V(17, .4f, 13), Color.red);
-    }
-    static void Downtown() {
-        Area("Downtown");
-        Box("Ground", V(0, -.55f, 0), V(120, 1, 120), C(.25f, .3f, .28f));
-        foreach (float k in new[] { -30f, 0, 30 }) { Road(V(k, 0, -60), V(k, 0, 60)); Road(V(-60, .01f, k), V(60, .01f, k)); }
-        var rng = new System.Random(7);
-        float[] at = { -45, -15, 15, 45 };
-        for (int i = 0; i < 16; i++) {
-            var p = V(at[i % 4], 0, at[i / 4]);
-            var tint = Color.HSVToRGB(.55f + i * .012f, .35f, .45f + i % 3 * .12f);
-            if (i == 4) { PostOffice(); continue; }
-            if (i == 15) { Garage(p); continue; }
-            if (i == 5) { // plaza with jump pads up to a billboard
-                Pad(TrapKind.JumpPad, p + V(-5, .2f, 0), V(3, .3f, 3), Orange);
-                Box("AdSlot_Plaza", p + V(2, 7, 0), V(8, .5f, 8), Color.magenta); continue; }
-            if (i == 10) { // park: mud ponds and a fan
-                Pad(TrapKind.Mud, p + V(-4, .2f, 3), V(9, .3f, 6), Brown);
-                Pad(TrapKind.Fan, p + V(5, 5, -4), V(3, 10, 3), Sky); continue; }
-            float h = 4 + rng.Next(8), w = 9 + rng.Next(8);
-            if (i % 3 == 0) { Tower(p + V(-5, 0, 0), 7, h, w, tint); Tower(p + V(5, 0, 0), 7, h * .6f, 10, tint); Box("Bridge", p + V(0, h * .6f, 0), V(4, .3f, 2), Wall); }
-            else if (i % 3 == 1) { Tower(p, w, h * .5f, w, tint); Box("Penthouse", p + V(2, h * .5f + 1, 2), V(5, 2, 5), Wall); }
-            else Tower(p, w, h, 8 + rng.Next(7), tint);
+
+    static void Gameplay(List<(string name, Vector3 pos)> marks) {
+        var at = marks.Where(m => m.name.StartsWith("MK_") || m.name.StartsWith("PAD_") || m.name.StartsWith("HUNTER_")).ToDictionary(m => m.name, m => m.pos);
+        foreach (var kv in at) {
+            string name = kv.Key; var p = kv.Value;
+            if (name.StartsWith("MK_CarEnd")) {
+                var car = GameObject.Find("CAR_" + name.Substring(name.Length - 1));
+                var mv = car.AddComponent<Mover>(); mv.offset = p - car.transform.position; mv.period = 54 + 4 * (name[name.Length - 1] - '0');
+            } else if (name.StartsWith("MK_")) {
+                var n = name.Substring(3); var t = Point(n, p);
+                Color? c = n == "PostOffice" ? Color.blue : n == "Garage" ? new Color(.7f, 0, 0) : n.StartsWith("Delivery") ? Color.green : n == "UndergroundExit" ? new Color(.5f, 0, 1) : (Color?)null;
+                if (c.HasValue) Shape(PrimitiveType.Cube, "Beacon", t, Vector3.up * 5, new Vector3(.4f, 4, .4f), Flat(c.Value, 3));
+            }
+            else if (name.StartsWith("PAD_JumpPad")) Pad(TrapKind.JumpPad, "JumpPad", p + Vector3.up * .4f, new Vector3(3.4f, .8f, 3.4f));
+            else if (name.StartsWith("PAD_Geyser")) Pad(TrapKind.Fan, "Geyser", p + Vector3.up * 10, new Vector3(6, 20, 6));
+            else if (name.StartsWith("PAD_Boost")) {
+                Pad(TrapKind.Boost, "Boost", p + Vector3.up * .4f, new Vector3(6, .8f, 6));
+                Shape(PrimitiveType.Cube, "BoostGlow", root, p + Vector3.up * .02f, new Vector3(6, .05f, 6), Flat(new Color(0, .5f, .6f), 1));
+            } else if (name.StartsWith("HUNTER_")) {
+                var h = Point("Hunter", p); h.tag = "Respawn";
+                Shape(PrimitiveType.Capsule, "Body", h, Vector3.zero, new Vector3(1, 1, 1), Flat(new Color(.8f, .05f, .1f), .6f));
+                foreach (int s in new[] { -1, 1 }) Shape(PrimitiveType.Sphere, "Eye", h, new Vector3(s * .2f, .55f, -Mathf.Sign(p.z) * .42f), Vector3.one * .2f, Flat(Color.yellow, 4));
+                var mv = h.gameObject.AddComponent<Mover>(); mv.offset = new Vector3(0, 0, -2 * p.z); mv.period = 6 + (name[name.Length - 1] - '0');
+            }
         }
-        Pad(TrapKind.Boost, V(-15, .15f, 0), V(8, .15f, 4), Color.cyan);
-        Pad(TrapKind.Boost, V(30, .15f, 15), V(4, .15f, 8), Color.cyan);
-        Shock(V(0, .15f, -18)); Shock(V(18, .15f, 30));
-        Car(V(-55, 0, 2), V(55, 0, 2), 16, true); Car(V(55, 0, -32), V(-55, 0, -32), 12, true);
-        Car(V(-28, 0, 55), V(-28, 0, -55), 14, false); Car(V(32, 0, -55), V(32, 0, 55), 19, false);
-        Mark("PostOffice", V(-46, 1, -15), Color.blue); Mark("Garage", V(45, 1, 45), C(.5f, 0, 0));
-        Point("PostSpawn", V(-45, 0, -19)); Point("ThiefSpawn", V(38, 0, 45)); Point("ExitReturn", V(3, 0, 15));
-        Mark("Delivery_0", V(45, 1, -45), Color.green); Mark("Delivery_1", V(-45, 1, 45), Color.green);
-        Vector3[] portals = { V(-30, .1f, -30), V(30, .1f, 30), V(0, .1f, 0), V(-30, .1f, 30), V(30, .1f, -30) };
-        for (int i = 0; i < 5; i++) Point("PortalSpot_" + i, portals[i]);
-    }
-    static void UpperTown() { // terraces, skybridges, fans
-        Area("UpperTown");
-        Road(V(0, 0, 60), V(0, 12, 120));
-        Box("Ground", V(0, 11.45f, 170), V(120, 1, 100), C(.7f, .65f, .6f));
-        Road(V(0, 12, 120), V(0, 12, 215)); Road(V(-55, 12.01f, 165), V(55, 12.01f, 165));
-        for (int i = 0; i < 4; i++) {
-            float x = -45 + i * 12, h = 3 + i * 2;
-            Tower(V(x, 12, 140), 8, h, 8, C(.85f, .6f + i * .08f, .55f));
-            if (i < 3) Box("SkyBridge", V(x + 6, 12 + h, 140), V(4, .3f, 2), Wall);
+        // invisible walls at the edge of the map
+        foreach (int s in new[] { -1, 1 }) {
+            Point("Edge", new Vector3(s * 230.5f, 40, 0)).gameObject.AddComponent<BoxCollider>().size = new Vector3(1, 80, 462);
+            Point("Edge", new Vector3(0, 40, s * 230.5f)).gameObject.AddComponent<BoxCollider>().size = new Vector3(462, 80, 1);
         }
-        for (int i = 0; i < 5; i++) Box("Terrace", V(14 + i * 8, 13 + i, 190), V(8, 2 + i * 2, 18 - i * 2), C(.6f, .5f + i * .08f, .75f));
-        Box("ClockTower", V(-35, 27, 195), V(8, 30, 8), Wall);
-        Pad(TrapKind.Fan, V(-27, 27, 195), V(5, 30, 5), Sky);
-        Box("AdSlot_Sky", V(35, 24, 135), V(16, 8, .5f), Color.magenta);
-        Pad(TrapKind.JumpPad, V(8, 12.2f, 150), V(3, .3f, 3), Orange);
-        Shock(V(-8, 12.15f, 185)); Car(V(-52, 12, 167), V(52, 12, 167), 15, true);
-        Mark("Delivery_2", V(46, 23, 190), Color.green); Mark("Delivery_3", V(-35, 43, 195), Color.green);
     }
-    static void Underground() { // stacked maze; climb the roofs to the exit teleporter
-        Area("Underground");
-        Road(V(-60, 0, 0), V(-130, -20, 0));
-        Box("Ground", V(-180, -20.55f, 0), V(100, 1, 100), C(.07f, .06f, .1f));
-        Road(V(-130, -20, 0), V(-225, -20, 0));
-        for (int i = 0; i < 9; i++) {
-            float h = 1.5f * (i + 1), x = -145 - i * 8, z = 14 + i % 2 * 5;
-            Box("StackedHouse", V(x, -20 + h / 2, z), V(6, h, 6), Color.HSVToRGB(.07f, .6f, .3f + i * .05f));
-        }
-        for (int i = 0; i < 10; i++) Box("PipeBlock", V(-140 - i * 9, -18 + i % 3, -16 - i * 13 % 25), V(5, 4 + i % 3 * 2, 7 + i % 4 * 3), Wall);
-        for (int i = 0; i < 5; i++) Box("VanishingPlatform", V(-205 + i * 7, -6.5f, 6), V(4, .4f, 4), Teal).AddComponent<Blink>().phase = i * .8f;
-        Pad(TrapKind.Mud, V(-175, -19.8f, 0), V(8, .3f, 8), Brown);
-        Shock(V(-200, -19.85f, 0));
-        Point("UndergroundSpawn", V(-138, -20, 8)); Mark("UndergroundExit", V(-209, -5.5f, 14), Purple);
-        Mark("Delivery_4", V(-220, -19, -46), Color.green); Mark("Delivery_5", V(-177, -5, 6), Color.green);
-        var up = Point("ToDowntown", V(-6, 0, -6)); var down = Point("ToUnderground", V(-138, -20, -8));
-        Pad(TrapKind.Teleport, V(-54, .3f, -8), V(3, .4f, 3), Purple, down);
-        Pad(TrapKind.Teleport, V(-224, -19.7f, 8), V(3, .4f, 3), Purple, up);
-        var sky = Point("ToUpperTown", V(8, 12, 128)); var back = Point("FromUpperTown", V(8, 0, 50));
-        Pad(TrapKind.Teleport, V(8, .3f, 56), V(3, .4f, 3), Purple, sky);
-        Pad(TrapKind.Teleport, V(8, 12.3f, 122), V(3, .4f, 3), Purple, back);
+
+    static Light Sun(Light l, Color c, float intensity, Vector3 forward, bool shadows) {
+        l.type = LightType.Directional; l.color = c; l.intensity = intensity; l.transform.rotation = Quaternion.LookRotation(forward);
+        l.shadows = shadows ? LightShadows.Soft : LightShadows.None;
+        return l;
     }
-    static void LowerCity() { // industrial danger zone with hunters
-        Area("LowerCity");
-        Road(V(60, 0, 0), V(100, -8, 0));
-        Box("Ground", V(150, -8.55f, 0), V(100, 1, 100), C(.22f, .17f, .14f));
-        Road(V(100, -8, 0), V(195, -8, 0));
-        for (int i = 0; i < 6; i++) {
-            Box("Container", V(112 + i * 15, -6.5f, 16 + i % 2 * 8), V(10, 3, 4), C(.45f, .25f + i * .04f, .15f));
-            var h = Box("Hunter", V(110 + i * 14, -7, -18), V(1, 2, 1), Color.red);
-            h.tag = "Respawn"; Object.DestroyImmediate(h.GetComponent<Collider>()); Move(h, V(0, 0, 12), 6 + i);
+
+    static void Look(List<(string name, Vector3 pos)> marks) {
+        Vector3 Dir(string n) => marks.First(e => e.name == n).pos.normalized;
+        var sun = Object.FindObjectsOfType<Light>().FirstOrDefault(l => l.type == LightType.Directional);
+        if (!sun) sun = new GameObject("Directional Light").AddComponent<Light>();
+        Sun(sun, new Color(1, .77f, .57f), 1.1f, Dir("SunsetSun"), true);
+        var fill = new GameObject("SkyFill").AddComponent<Light>(); fill.transform.SetParent(root);
+        Sun(fill, new Color(.63f, .58f, 1), .6f, Dir("SkyFill"), false);
+
+        var lamps = new GameObject("Lamps").transform; lamps.SetParent(root);
+        foreach (var m in marks.Where(e => e.name == "LAMP")) {
+            var l = new GameObject("Lamp").AddComponent<Light>(); l.transform.SetParent(lamps); l.transform.position = m.pos;
+            l.type = LightType.Point; l.color = new Color(1, .81f, .58f); l.range = 14; l.intensity = 2;
         }
-        Tower(V(130, -8, -36), 20, 9, 12, Wall); Tower(V(175, -8, 36), 12, 14, 12, C(.35f, .3f, .25f));
-        Box("CraneArm", V(155, 4, 0), V(3, .5f, 40), Wall);
-        Pad(TrapKind.JumpPad, V(155, -7.8f, 22), V(3, .3f, 3), Orange);
-        Pad(TrapKind.Mud, V(140, -7.8f, -6), V(10, .3f, 4), Brown);
-        Mark("Delivery_6", V(190, -7, -38), Color.green); Mark("Delivery_7", V(175, 7, 36), Color.green);
+
+        var dot = new Texture2D(64, 64);
+        for (int y = 0; y < 64; y++) for (int x = 0; x < 64; x++)
+            dot.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(1 - Vector2.Distance(new Vector2(x, y), new Vector2(31.5f, 31.5f)) / 31.5f)));
+        dot.Apply(); AssetDatabase.CreateAsset(dot, Gen + "puff.asset");
+        var puff = new Material(Shader.Find("Sprites/Default")) { mainTexture = dot };
+        AssetDatabase.CreateAsset(puff, Gen + "steam.mat");
+        foreach (var m in marks.Where(e => e.name == "STEAM")) {
+            var ps = new GameObject("Steam").AddComponent<ParticleSystem>(); ps.transform.SetParent(root); ps.transform.position = m.pos;
+            ps.transform.rotation = Quaternion.Euler(-90, 0, 0);
+            var main = ps.main; main.startLifetime = 3; main.startSpeed = 1.2f; main.startSize = 2; main.startColor = new Color(.85f, .8f, 1, .18f);
+            var em = ps.emission; em.rateOverTime = 4;
+            var shape = ps.shape; shape.angle = 8; shape.radius = .3f;
+            ps.GetComponent<ParticleSystemRenderer>().sharedMaterial = puff;
+        }
+
+        var sky = new Material(Shader.Find("ZapCity/Sky"));
+        AssetDatabase.CreateAsset(sky, Gen + "sky.mat");
+        RenderSettings.skybox = sky; RenderSettings.sun = sun;
+        RenderSettings.ambientMode = AmbientMode.Flat; RenderSettings.ambientLight = new Color(.36f, .3f, .55f);
+        RenderSettings.fog = false; // ZapBloom adds the haze
+        QualitySettings.shadowDistance = 90;
+
+        var fx = root.gameObject.AddComponent<ZapFx>();
+        fx.shader = Shader.Find("Hidden/ZapCity/Bloom");
+        if (Camera.main) {
+            Camera.main.transform.position = new Vector3(0, 90, -170);
+            Camera.main.transform.rotation = Quaternion.Euler(22, 0, 0);
+            Camera.main.farClipPlane = 1000;
+        }
     }
 }

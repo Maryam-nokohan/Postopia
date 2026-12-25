@@ -145,17 +145,20 @@ public partial class Player : NetworkBehaviour {
         intro = true; climbing = false;
         var look = new GameObject("IntroCam").AddComponent<Camera>(); look.depth = 10;
         var frogs = GetComponent<FrogVisual>();
+        // staged around the two marks, so it follows them if the city changes
+        Vector3 po = Game.Mark("PostOffice"), ga = Game.Mark("Garage");
+        po.y = ga.y = 0;
         var cast = new[] {
-            frogs.Prop(new Vector3(-47.5f, 0, -15), -90), frogs.Prop(new Vector3(43, 0, 47), 180),
-            frogs.Prop(new Vector3(45, 0, 46), 180), frogs.Prop(new Vector3(47, 0, 47), 180) };
+            frogs.Prop(po + new Vector3(-2, 0, 0), 90), frogs.Prop(ga + new Vector3(3, 0, 2), -90),
+            frogs.Prop(ga + new Vector3(3, 0, 0), -90), frogs.Prop(ga + new Vector3(3, 0, -2), -90) };
         var gift = Block(PrimitiveType.Cylinder, null, Vector3.zero, new Vector3(.4f, .4f, .4f), Color.green);
         for (float t = 0; t < Game.Intro; t += Time.deltaTime) {
             bool post = t < Game.Intro / 2; float k = post ? t / 3.5f : (t - 3.5f) / 3.5f;
-            look.transform.position = post ? Vector3.Lerp(new Vector3(-38, 3, -10), new Vector3(-43, 2, -13), k)
-                                           : Vector3.Lerp(new Vector3(45, 3, 33), new Vector3(45, 1.8f, 40), k);
-            look.transform.LookAt(post ? new Vector3(-48, 1.3f, -15) : new Vector3(45, 1, 47));
-            gift.transform.position = Vector3.Lerp(new Vector3(-49, 1.6f, -15), new Vector3(-47.9f, 1.1f, -15), k * 2);
-            for (int i = 1; i < 4; i++) cast[i].transform.position = new Vector3(41 + i * 2, post ? 0 : Mathf.Abs(Mathf.Sin(t * 6 + i)) * .4f, i == 2 ? 46 : 47);
+            look.transform.position = post ? Vector3.Lerp(po + new Vector3(10, 3, -7), po + new Vector3(4, 2, -3), k)
+                                           : Vector3.Lerp(ga + new Vector3(-10, 3, 0), ga + new Vector3(-4, 1.8f, 0), k);
+            look.transform.LookAt(post ? po + new Vector3(-2, 1.3f, 0) : ga + new Vector3(3, 1, 0));
+            gift.transform.position = Vector3.Lerp(po + new Vector3(-4, 1.6f, 0), po + new Vector3(-1.4f, 1.1f, 0), k * 2);
+            for (int i = 1; i < 4; i++) cast[i].transform.position = ga + new Vector3(3, post ? 0 : Mathf.Abs(Mathf.Sin(t * 6 + i)) * .4f, 4 - i * 2);
             yield return null;
         }
         Destroy(look.gameObject); Destroy(gift); foreach (var f in cast) Destroy(f);
