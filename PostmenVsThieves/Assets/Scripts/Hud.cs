@@ -1,88 +1,91 @@
 using UnityEngine;
-// HUD, minimap and full map (M).
+// Simple HUD, minimap and full map (M).
 public partial class Player {
-    Camera map; bool fullMap;
-    static readonly Color Dark = new(0, 0, 0, .7f), Orange = new(1, .5f, 0), Purple = new(.5f, 0, 1),
-        Brown = new(.35f, .2f, .05f), Teal = new(0, .55f, .55f), Sky = new(.6f, .8f, 1);
-    void CreateMap() {
-        map = new GameObject("MapCamera").AddComponent<Camera>();
-        map.transform.SetParent(null); map.orthographic = true; map.depth = 5;
-        map.clearFlags = CameraClearFlags.SolidColor; map.backgroundColor = new Color(.05f, .07f, .1f);
-        map.transform.rotation = Quaternion.Euler(90, 0, 0);
+    Camera map; GlitchFx glitch; GUIStyle text;
+    void SetupView() {
+        var far = new float[32]; far[8] = 130;
+        cam.layerCullDistances = far; cam.layerCullSpherical = true;
+        glitch = cam.gameObject.AddComponent<GlitchFx>();
     }
-    void UpdateMap() {
-        if (Input.GetKeyDown(KeyCode.M)) fullMap = !fullMap;
-        float w = 220f / Screen.width, h = 220f / Screen.height;
-        map.rect = fullMap ? new Rect(0, 0, 1, 1) : new Rect(1 - w - .01f, 1 - h - .015f, w, h);
-        map.orthographicSize = fullMap ? Mathf.Max(240, 240 / map.aspect) : 35;
-        map.farClipPlane = 500;
-        map.transform.position = fullMap ? new Vector3(0, 250, 0) : transform.position + Vector3.up * 90;
+    void WarpFx() { if (glitch) glitch.warp = 1; }
+    string GoalMark => IsPostman ? (carrying.Value ? "Delivery_" + Game.I.target.Value : "PostOffice") : carrying.Value ? "Garage" : null;
+    Vector3 GoalPos {
+        get {
+            if (transform.position.y < -5) return Game.Mark("UndergroundExit");
+            if (GoalMark != null) return Game.Mark(GoalMark);
+            foreach (var p in FindObjectsOfType<Player>()) if (p.IsPostman && p.carrying.Value) return p.transform.position;
+            return Game.Mark("PostOffice");
+        }
     }
+    string Goal => transform.position.y < -5 ? "Find the exit" : IsPostman ? (carrying.Value ? $"Deliver the {Brands.Drink}" : $"Pick up {Brands.Drink} at the Post Office")
+        : carrying.Value ? "Run to your Garage" : $"Grab the {Brands.Drink}";
+    void OnDisable() { if (map) { Destroy(map.gameObject); CloseMapAll(); } OnDisableHazards(); }
+
     static void Fill(Rect r, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = old; }
-    static void Card(Rect r, string text, Color accent) {
-        Fill(r, Dark); Fill(new Rect(r.x, r.y, 5, r.height), accent);
-        var st = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-        st.normal.textColor = Color.white; GUI.Label(r, text, st);
+    void Card(Rect r, string s, Color accent, int size) {
+        Fill(r, new Color(.05f, .03f, .1f, .82f)); Fill(new Rect(r.x, r.y, 6, r.height), accent);
+        text ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
+        text.fontSize = size; text.normal.textColor = Color.white; GUI.Label(r, s, text);
     }
-    void Dot(Vector3 world, Color c, string label) {
+    void Dot(Vector3 world, Color c) {
         var p = map.WorldToScreenPoint(world);
-        if (p.z < 0 || !map.pixelRect.Contains(p)) return;
-        var at = new Vector2(p.x, Screen.height - p.y);
-        Fill(new Rect(at.x - 6, at.y - 6, 12, 12), Color.black); Fill(new Rect(at.x - 4, at.y - 4, 8, 8), c);
-        if (fullMap) GUI.Label(new Rect(at.x + 8, at.y - 10, 160, 22), label);
+        if (!map.pixelRect.Contains(p)) return;
+        float s = Screen.height / 1080f;
+        Fill(new Rect(p.x / s - 9, (Screen.height - p.y) / s - 9, 18, 18), Color.black);
+        Fill(new Rect(p.x / s - 6, (Screen.height - p.y) / s - 6, 12, 12), c);
     }
-    void OnDisable() { if (map) Destroy(map.gameObject); }
     void OnGUI() {
         var g = Game.I;
-        if (!IsOwner || !g) return;
-        if (intro) { Card(new Rect(Screen.width / 2f - 200, Screen.height - 90, 400, 40), "Pick up the drink... the thieves are getting ready!", Color.green); return; }
-        string help = IsPostman ? "E take back   V drink   H plug leak   G wall shoes" : "E steal   V drink   H plug leak   T puncture can";
-        Card(new Rect(10, Screen.height - 100, 330, 28), help, Color.green);
-        if (leaking.Value) Card(new Rect(10, 84, 280, 28), "LEAKING! Hold H", Color.magenta);
-        bool jam = IsPostman && g.jamUntil.Value > g.Now;
-        Color team = IsPostman ? new Color(.2f, .5f, 1) : new Color(1, .25f, .25f);
-        string goalMark = IsPostman ? (carrying.Value ? "Delivery_" + g.target.Value : "PostOffice") : carrying.Value ? "Garage" : null;
-        if (!jam) {
-            if (goalMark != null) Dot(Game.Mark(goalMark), Color.green, "OBJECTIVE");
-            foreach (var p in FindObjectsOfType<Player>())
-                if (p != this && p.IsPostman == IsPostman) Dot(p.transform.position, team, "Teammate");
+        if (!IsOwner || !g || !cam) return;
+        float s = Screen.height / 1080f, W = Screen.width / s, H = 1080, mid = W / 2;
+        GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
+        if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
+        Color team = IsPostman ? new Color(.25f, .65f, 1) : new Color(1, .3f, .35f);
+        if (mapOpen) { DrawFullMap(); return; }
+        if (!Jammed) { Dot(GoalPos, Color.green); Dot(transform.position, Color.white); }
+        if (Tracking && !Jammed) foreach (var p in FindObjectsOfType<Player>()) if (!p.IsPostman) Dot(p.transform.position, Color.red);
+        if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
+        if (flag.HasValue && !Jammed) {
+            Dot(flag.Value, Color.yellow);
+            var next = route.Count > 1 ? route[1] : flag.Value;
+            var way = next - transform.position; way.y = 0;
+            Card(new Rect(18, 100, 430, 58), $"FLAG: {flagName}  {Flat(flag.Value - transform.position):0} m\n{routeHint}", Color.yellow, 18);
+            var keep = GUI.matrix; GUIUtility.RotateAroundPivot(Vector3.SignedAngle(transform.forward, way, Vector3.up), new Vector2(mid + 140, 140) * s);
+            for (int i = 0; i < 10; i++) Fill(new Rect(mid + 140 - i * 2.2f, 120 + i * 2.2f, i * 4.4f + 2, 3), Color.yellow);
+            Fill(new Rect(mid + 135, 142, 10, 18), Color.yellow);
+            GUI.matrix = keep;
         }
-        if (fullMap)
-            foreach (var t in FindObjectsOfType<Trap>())
-                if (t.kind != TrapKind.Car) Dot(t.transform.position, t.kind == TrapKind.JumpPad ? Orange : t.kind == TrapKind.Boost ? Color.cyan : Sky, "");
-        Dot(transform.position, Color.white, "YOU");
-        if (fullMap) {
-            string[] names = { "Jump pad", "Speed boost", "Geyser (lifts you)", "Hunter (drop package)", "Moving car / train (knocks up)", "Delivery" };
-            Color[] cols = { Orange, Color.cyan, Sky, Color.red, Color.white, Color.green };
-            Fill(new Rect(10, 10, 230, 30 + names.Length * 20), Dark); GUI.Label(new Rect(20, 14, 200, 22), "LEGEND  (M to close)");
-            for (int i = 0; i < names.Length; i++) { Fill(new Rect(20, 40 + i * 20, 12, 12), cols[i]); GUI.Label(new Rect(40, 35 + i * 20, 200, 22), names[i]); }
-            return;
-        }
+
         double left = g.running.Value ? System.Math.Max(0, g.endTime.Value - g.Now) : 0;
-        float mid = Screen.width / 2f;
-        Card(new Rect(mid - 160, 10, 100, 36), $"POST  {g.postScore.Value}", Color.blue);
-        Card(new Rect(mid - 55, 10, 110, 36), $"{(int)left / 60}:{(int)left % 60:00}", Color.white);
-        Card(new Rect(mid + 60, 10, 100, 36), $"THIEF  {g.thiefScore.Value}", Color.red);
-        string goal = jam ? "NAVIGATION JAMMED" : goalMark == null ? "Steal the drink (E)" : $"{goalMark.Replace('_', ' ')}  •  {Vector3.Distance(transform.position, Game.Mark(goalMark)):0} m";
-        Card(new Rect(10, 10, 280, 36), goal, team);
-        if (carrying.Value) Card(new Rect(10, 52, 280, 28), "CARRYING THE DRINK", Color.green);
-        string[] gadgets = IsPostman ? new[] { "Q  Shield", "F  Booster", "R  Alarm" } : new[] { "Q  Jammer", "F  Smoke", "R  Tracker" };
-        for (int i = 0; i < 3; i++) {
-            float wait = Mathf.Max(0, cool[i] - Time.time);
-            var r = new Rect(mid - 190 + i * 130, Screen.height - 50, 120, 36);
-            Card(r, wait > 0 ? $"{gadgets[i]}  {wait:0}" : gadgets[i], wait > 0 ? Color.gray : team);
-            Fill(new Rect(r.x, r.yMax, r.width * (1 - wait / 15), 3), team);
+        Card(new Rect(mid - 250, 14, 160, 60), $"POST  {g.postScore.Value}", new Color(.25f, .65f, 1), 28);
+        Card(new Rect(mid - 82, 14, 164, 70), $"{(int)left / 60}:{(int)left % 60:00}", Color.white, 36);
+        Card(new Rect(mid + 90, 14, 160, 60), $"THIEF  {g.thiefScore.Value}", new Color(1, .3f, .35f), 28);
+        if (!Jammed) {
+        Card(new Rect(18, 18, 430, 74), $"{Goal}\n{Vector3.Distance(transform.position, GoalPos):0} m", team, 20);
+        // arrow to the goal
+        var to = GoalPos - transform.position; to.y = 0;
+        float angle = Vector3.SignedAngle(transform.forward, to, Vector3.up);
+        var old = GUI.matrix; GUIUtility.RotateAroundPivot(angle, new Vector2(mid, 140) * s);
+        for (int i = 0; i < 12; i++) Fill(new Rect(mid - i * 2.5f, 116 + i * 2.5f, i * 5 + 2, 3), Color.green);
+        Fill(new Rect(mid - 6, 144, 12, 20), Color.green);
+        GUI.matrix = old;
         }
-        Fill(new Rect(mid - 100, Screen.height - 64, 200 * stamina, 5), Color.cyan);
-        if (Time.time < msgUntil) Card(new Rect(mid - 180, 56, 360, 28), msg, Color.yellow);
-        if (Time.time < trackUntil)
-            foreach (var p in FindObjectsOfType<Player>())
-                if (p != this && p.carrying.Value) Dot(p.transform.position, Color.magenta, "PACKAGE");
+        GadgetHud(mid, H);
+
+        if (Time.time < msgUntil) Card(new Rect(mid - 340, 180, 680, 54), msg, Color.yellow, 24);
+        string hand = Held != Item.None ? $"{Brands.Name(Held)}\nCLICK: {Brands.Hint(Held)}"
+            : IsPostman ? "Empty hand\nwin a gadget at a claw machine" : Time.time >= stoneReady ? "SLINGSHOT\nCLICK to throw a stone" : $"Reloading {stoneReady - Time.time:0}";
+        var card = new Rect(mid - 210, H - 130, 420, 100);
+        Card(card, hand, Brands.Tint(Held), 22);
+        var logo = Held != Item.None ? Brands.Logo(Held) : carrying.Value ? Brands.Logo(Item.None) : null;
+        if (logo) GUI.DrawTexture(new Rect(card.xMax + 12, card.y, 100, 100), logo, ScaleMode.ScaleToFit);
+        Card(new Rect(18, H - 90, 250, 60), IsPostman ? "E: take drink back" : "E: grab the drink", team, 18);
         if (!g.running.Value) {
             int a = g.postScore.Value, b = g.thiefScore.Value;
-            string result = g.endTime.Value == 0 ? "Waiting for players" : a > b ? "POSTMEN WIN" : b > a ? "THIEVES WIN" : "DRAW";
-            Card(new Rect(mid - 170, Screen.height / 2f - 60, 340, 44), result + (IsServer ? "  —  Enter to start" : "  —  host starts"), team);
+            string result = g.endTime.Value == 0 ? "WAITING FOR PLAYERS" : a > b ? "POSTMEN WIN" : b > a ? "THIEVES WIN" : "DRAW";
+            Card(new Rect(mid - 300, H / 2 - 120, 600, 90), result, team, 40);
+            Card(new Rect(mid - 300, H / 2 - 22, 600, 70), (IsServer ? "Press Enter to start" : "The host starts the match") + (brandUses > 0 ? $"\nGadgets you used: {brandUses}" : ""), team, 20);
         }
-        GUI.Label(new Rect(mid - 4, Screen.height / 2f - 10, 20, 20), "+");
+        Fill(new Rect(mid - 2, H / 2 - 9, 4, 18), Color.white); Fill(new Rect(mid - 9, H / 2 - 2, 18, 4), Color.white);
     }
 }
