@@ -23,7 +23,8 @@ public partial class Player {
                 stickyUntil.Value = g.Now + 4; TellClientRpc("Yuck! Stuck in sticky gum!"); GumClientRpc(gum[i], false); gum.RemoveAt(i);
             }
         bool hunted = g.running.Value && carrying.Value && transform.position.z < DowntownEdge && transform.position.y > -5;
-        if (!hunted) { posse.Value = false; if (!g.running.Value) { gum.Clear(); dizzyUntil.Value = stickyUntil.Value = fastUntil.Value = 0; item.Value = 0; } return; }
+        if (!hunted) { CancelStruggle(); posse.Value = false; if (!g.running.Value) { warnUntil = 0; gum.Clear(); dizzyUntil.Value = stickyUntil.Value = fastUntil.Value = 0; item.Value = 0; } return; }
+        if (struggle.Value) { StruggleServerTick(g); return; }
         if (!posse.Value) {
             if (g.Now < warnUntil) return;
             posse.Value = true; safeUntil = g.Now + 2;
@@ -38,7 +39,7 @@ public partial class Player {
                 }
                 Cow(i).Value = at;
             }
-            TellClientRpc("COWBOYS! They want your drink. Run!");
+            TellClientRpc("AMBUSH! Cowboys want your drink. Run!");
         }
         // vending machines are safe spots: cowboys can't take the drink there, or for 3 s after you leave
         foreach (var shop in FindObjectsOfType<VendingMachine>())
@@ -48,9 +49,9 @@ public partial class Player {
             var p = Cow(i).Value;
             if (g.Now < stunUntil[i]) { mask |= 1 << i; continue; }
             var to = transform.position - p; to.y = 0;
-            if (to.magnitude < 1.3f && g.Now > safeUntil && !Shielded) {
-                carrying.Value = false; posse.Value = false; warnUntil = g.Now + 3;
-                TellClientRpc("The cowboys took your drink! Back to the Post Office."); return;
+            // caught: no instant theft any more, you get to fight for it
+            if (to.magnitude < 1.3f && Mathf.Abs(transform.position.y - p.y - 1) < 1.5f && g.Now > safeUntil && !Shielded) {
+                StartStruggle(g, i); cowStunned.Value = mask; return;
             }
             float v = CowboySpeed;
             foreach (var blob in gum) if (Vector3.Distance(p, blob) < 1.2f) v *= .25f;
@@ -88,6 +89,10 @@ public partial class Player {
             var look = transform.position - c.position; look.y = 0;
             bool stunned = (cowStunned.Value & (1 << i)) != 0;
             c.position = Vector3.Lerp(c.position, Cow(i).Value, 12 * Time.deltaTime);
+            if (struggle.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
+                c.rotation = Quaternion.LookRotation(look) * Quaternion.Euler(-10 + Mathf.Sin(Time.time * 14) * 7, 0, Mathf.Sin(Time.time * 9) * 5);
+                continue;
+            }
             if (look != Vector3.zero) c.rotation = stunned ? Quaternion.Euler(0, Time.time * 400, 0) : Quaternion.LookRotation(look) * Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 10 + i) * 6);
         }
     }

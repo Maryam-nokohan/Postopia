@@ -111,7 +111,10 @@ public partial class Player {
     }
 
     // ---------- using a gadget ----------
-    static float UseTime(Item i) => i == Item.StickyGum || i == Item.BubbleGum ? 2 : i == Item.EnergyDrink ? 1.5f : .9f;
+    // seconds until the effect happens, timed to the hand animations
+    static float UseTime(Item i) => i == Item.Chips ? 1.4f : i == Item.StickyGum ? 2.9f : i == Item.FakeMare ? 1.6f
+        : i == Item.Phone ? 1.5f : i == Item.BubbleGum ? 2 : i == Item.EnergyDrink ? 1.5f : .9f;
+    bool HasGadgetArms => cam && cam.GetComponentInChildren<FrogGadgets>();
     [ServerRpc] void UseItemServerRpc(Vector3 aim) {
         var used = Held;
         if (used == Item.None || usingItem || !Game.I.running.Value) return;
@@ -140,7 +143,9 @@ public partial class Player {
     }
     [ClientRpc] void UseClientRpc(Item used) {
         if (used == Item.BubbleGum) StartCoroutine(BlowBubble());
-        if (IsOwner) StartCoroutine(HandAnimation(used));
+        if (!IsOwner) return;
+        if (HasGadgetArms && FrogGadgets.Has(used)) cam.GetComponentInChildren<FrogGadgets>().Use(used);
+        else StartCoroutine(HandAnimation(used));
     }
     IEnumerator HandAnimation(Item used) {
         bool gum = used == Item.StickyGum || used == Item.BubbleGum;

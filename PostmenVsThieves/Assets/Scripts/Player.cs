@@ -70,6 +70,8 @@ public partial class Player : NetworkBehaviour {
         Posse();
         if (!IsOwner) return;
         ReadInput();
+        if (struggle.Value) { StruggleUpdate(); return; }
+        EndStruggleView();
         GadgetUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
         if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? $"Fetch the {Brands.Drink} at the Post Office!" : $"Hit a postman, then grab the {Brands.Drink}!"); }
@@ -91,7 +93,7 @@ public partial class Player : NetworkBehaviour {
         if (shownItem == item.Value) return;
         shownItem = item.Value;
         if (heldItem) Destroy(heldItem);
-        if (Held != Item.None) heldItem = Model(Held.ToString(), offHand, new Vector3(0, -.08f, 0), 1);
+        if (Held != Item.None && !(HasGadgetArms && FrogGadgets.Has(Held))) heldItem = Model(Held.ToString(), offHand, new Vector3(0, -.08f, 0), 1);
     }
     void Move() {
         Look();
@@ -122,7 +124,7 @@ public partial class Player : NetworkBehaviour {
     [ClientRpc] void TellClientRpc(string s) { if (IsOwner) Say(s); }
     [ServerRpc] void StealServerRpc() {
         var g = Game.I;
-        if (carrying.Value || !g.running.Value) return;
+        if (carrying.Value || struggle.Value || !g.running.Value) return;
         if (dizzyUntil.Value > g.Now) { TellClientRpc("You're too dizzy to grab!"); return; }
         Player target = null; float best = float.MaxValue;
         foreach (var p in FindObjectsOfType<Player>()) {
@@ -131,6 +133,7 @@ public partial class Player : NetworkBehaviour {
             if (to.magnitude < best) { best = to.magnitude; target = p; }
         }
         if (!target) { TellClientRpc("No opponent is carrying the drink."); return; }
+        if (target.struggle.Value) { TellClientRpc("They are wrestling a cowboy! Wait for it..."); return; }
         if (target.Shielded) { TellClientRpc("Bubble shield! You can't take it."); return; }
         if (best > (target.Dizzy ? 5 : 3.5f)) { TellClientRpc($"Too far! Get closer ({best:0} m)."); return; }
         target.carrying.Value = false; carrying.Value = true; credits.Value += 15;

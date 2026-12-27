@@ -327,6 +327,46 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Player
   ShowTopMostFoldoutHeaderGroup: 1
+  credits:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 30
+  shoes:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  trackUntil:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  posse:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  cow0:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: {x: 0, y: 0, z: 0}
+  cow1:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: {x: 0, y: 0, z: 0}
+  cow2:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: {x: 0, y: 0, z: 0}
+  cowStunned:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
   speed: 7
   jump: 9
   gravity: 20
@@ -336,6 +376,26 @@ MonoBehaviour:
       MaxSecondsBetweenUpdates: 0
     m_InternalValue: 0
   shieldUntil:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  dizzyUntil:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  stickyUntil:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  fastUntil:
+    UpdateTraits:
+      MinSecondsBetweenUpdates: 0
+      MaxSecondsBetweenUpdates: 0
+    m_InternalValue: 0
+  item:
     UpdateTraits:
       MinSecondsBetweenUpdates: 0
       MaxSecondsBetweenUpdates: 0
@@ -370,9 +430,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FrogVisual
   bodyPrefab: {fileID: 919132149155446097, guid: 0c1b1ff7a7f288f47ab99fea4e3ff801, type: 3}
   armsPrefab: {fileID: 919132149155446097, guid: 7654cf54044b6b5458f57816e0426607, type: 3}
-  bodyIdle: {fileID: -7607995974100548694, guid: 68fce2f967b34424aa4ae5e660ec82c6, type: 3}
-  bodyRun: {fileID: -7607995974100548694, guid: c1d7978ffe86c644f99dcd2d2d0dad00, type: 3}
-  bodyJump: {fileID: -7607995974100548694, guid: 9656aef7d79d4a045b23222aa88c0ba6, type: 3}
+  bodyIdle: {fileID: -623603649343465320, guid: 68fce2f967b34424aa4ae5e660ec82c6, type: 3}
+  bodyRun: {fileID: -623603649343465320, guid: c1d7978ffe86c644f99dcd2d2d0dad00, type: 3}
+  bodyJump: {fileID: -623603649343465320, guid: 9656aef7d79d4a045b23222aa88c0ba6, type: 3}
   armsIdle: {fileID: -623603649343465320, guid: e824c64bc377b8640b036e72aa4eacf8, type: 3}
   armsRun: {fileID: -623603649343465320, guid: 045d340deef9b0241a05f2a7b868ab07, type: 3}
   armsJump: {fileID: -623603649343465320, guid: f22598cb4428876419947db18cb9e593, type: 3}

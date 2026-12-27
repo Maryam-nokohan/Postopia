@@ -49,12 +49,22 @@ public class FrogVisual : MonoBehaviour {
 
     FrogAnim MakeBody(Transform parent, Vector3 pos) {
         var a = Spawn(bodyPrefab, parent, pos).AddComponent<FrogAnim>();
-        a.Setup(bodyIdle, bodyRun, bodyJump); return a;
+        a.Setup(bodyIdle, bodyRun, bodyJump); FrogGadgets.Paint(a.gameObject); return a;
     }
 
     void SetupArms() {
-        var go = Spawn(armsPrefab, cam.transform, new Vector3(0, -1.52f, -.02f));
-        frog = go.AddComponent<FrogAnim>(); frog.Setup(armsIdle, armsRun, armsJump);
+        // the new arms and their clips live in Resources/Frog, so nothing has to be linked by hand
+        var gadgetArms = Resources.Load<GameObject>("Frog/FrogArms");
+        var clips = Resources.LoadAll<AnimationClip>("Frog/FrogArms");
+        AnimationClip Find(string n) => System.Array.Find(clips, c => c.name.EndsWith(n));
+        bool ready = gadgetArms && Find("FP_Idle") && Find("FP_Run") && Find("FP_Jump");
+        var go = Spawn(ready ? gadgetArms : armsPrefab, cam.transform, new Vector3(0, -1.52f, -.02f));
+        frog = go.AddComponent<FrogAnim>();
+        if (ready) {
+            frog.Setup(Find("FP_Idle"), Find("FP_Run"), Find("FP_Jump"));
+            FrogGadgets.Paint(go);
+            go.AddComponent<FrogGadgets>().Setup(GetComponent<Player>(), clips, cam.transform.Find("RightHand"), cam.transform.Find("LeftHand"));
+        } else frog.Setup(armsIdle, armsRun, armsJump);
         foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.layer = ArmsLayer;
         // a second camera draws the hands on top, so they never poke into walls
         cam.cullingMask &= ~(1 << ArmsLayer);

@@ -2,6 +2,7 @@ using UnityEngine;
 // Plays idle / run / jump on one frog model (body or first-person arms).
 public class FrogAnim : MonoBehaviour {
     Animation anim; string state = "";
+    [System.NonSerialized] public bool busy; // a gadget animation has the hands
     public void Setup(AnimationClip idle, AnimationClip run, AnimationClip jump) {
         var animator = GetComponent<Animator>(); if (animator) animator.enabled = false;
         anim = GetComponent<Animation>(); if (!anim) anim = gameObject.AddComponent<Animation>();
@@ -15,6 +16,7 @@ public class FrogAnim : MonoBehaviour {
     }
     public void Set(float speed, bool grounded) {
         if (!anim) return;
+        if (busy) { state = ""; return; }
         string next = !grounded ? "jump" : speed > .5f ? "run" : "idle";
         if (next == "run") anim["run"].speed = Mathf.Clamp(speed / 6f, .6f, 1.6f);
         if (next == state) return;

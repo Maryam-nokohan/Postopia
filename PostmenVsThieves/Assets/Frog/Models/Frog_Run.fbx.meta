@@ -32,11 +32,11 @@ ModelImporter:
     extraUserProperties: []
     clipAnimations:
     - serializedVersion: 16
-      name: FrogAnimTemp
-      takeName: FrogAnimTemp
-      internalID: -7607995974100548694
-      firstFrame: 0
-      lastFrame: 20
+      name: Scene
+      takeName: Scene
+      internalID: -623603649343465320
+      firstFrame: 1
+      lastFrame: 21
       wrapMode: 2
       orientationOffsetY: 0
       level: 0

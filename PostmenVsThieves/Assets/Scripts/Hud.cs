@@ -41,6 +41,7 @@ public partial class Player {
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
         Color team = IsPostman ? new Color(.25f, .65f, 1) : new Color(1, .3f, .35f);
+        if (struggle.Value) { StruggleHud(W, H); return; }
         if (mapOpen) { DrawFullMap(); return; }
         if (!Jammed) { Dot(GoalPos, Color.green); Dot(transform.position, Color.white); }
         if (Tracking && !Jammed) foreach (var p in FindObjectsOfType<Player>()) if (!p.IsPostman) Dot(p.transform.position, Color.red);
@@ -71,6 +72,7 @@ public partial class Player {
         GUI.matrix = old;
         }
         GadgetHud(mid, H);
+        StruggleResult(W);
 
         if (Time.time < msgUntil) Card(new Rect(mid - 340, 180, 680, 54), msg, Color.yellow, 24);
         string hand = Held != Item.None ? $"{Brands.Name(Held)}\nCLICK: {Brands.Hint(Held)}"
