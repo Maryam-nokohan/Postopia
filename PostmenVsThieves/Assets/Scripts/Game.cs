@@ -7,7 +7,7 @@ public class Game : NetworkBehaviour {
     public float matchSeconds = 300;
     public const float Intro = 7;
     public NetworkVariable<int> postScore = new(), thiefScore = new(), target = new(1);
-    public NetworkVariable<bool> running = new(), portalOn = new(), portalWarn = new();
+    public NetworkVariable<bool> smallMap = new(), running = new(), portalOn = new(), portalWarn = new();
     public NetworkVariable<double> endTime = new(), jamUntil = new();
     public NetworkVariable<Vector3> portalPos = new();
     GameObject portal;
@@ -20,18 +20,20 @@ public class Game : NetworkBehaviour {
     }
     public override void OnNetworkSpawn() {
         I = this;
+        if (IsServer) { smallMap.Value = GameMode.SmallMap; target.Value = Arena.NextDelivery(); }
         portal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Destroy(portal.GetComponent<Collider>());
         portal.transform.localScale = new Vector3(3, .05f, 3);
         portal.GetComponent<Renderer>().material.color = Color.magenta;
     }
-    public override void OnNetworkDespawn() { Destroy(portal); I = null; }
+    public override void OnNetworkDespawn() { Arena.Apply(false); Destroy(portal); I = null; }
     public void StartMatch() {
-        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0;
+        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; target.Value = Arena.NextDelivery();
         endTime.Value = Now + matchSeconds + Intro; running.Value = true;
         foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.RespawnClientRpc(); }
     }
     void Update() {
+        Arena.Apply(smallMap.Value);
         portal.SetActive(portalOn.Value); portal.transform.position = portalPos.Value;
         if (!IsServer || !running.Value) return;
         if (Now >= endTime.Value) { running.Value = false; portalOn.Value = false; return; }
@@ -40,7 +42,7 @@ public class Game : NetworkBehaviour {
             if (p.IsPostman) {
                 if (!p.carrying.Value && Near(pos, "PostOffice", 4)) { p.carrying.Value = true; p.sips.Value = 0; }
                 else if (p.carrying.Value && Near(pos, "Delivery_" + target.Value, 2.5f)) {
-                    p.carrying.Value = false; p.credits.Value += 30; Explain(p, $"DELIVERED! +{3 - p.sips.Value} points. Get the next one at the Post Office."); postScore.Value += 3 - p.sips.Value; target.Value = Random.Range(0, 8);
+                    p.carrying.Value = false; p.credits.Value += 30; Explain(p, $"DELIVERED! +{3 - p.sips.Value} points. Get the next one at the Post Office."); postScore.Value += 3 - p.sips.Value; target.Value = Arena.NextDelivery();
                 }
             } else if (p.carrying.Value && Near(pos, "Garage", 4)) { p.carrying.Value = false; thiefScore.Value += 2; p.credits.Value += 30; Explain(p, "Drink stashed in your Garage! +2 points."); }
             if (p.carrying.Value && p.shieldUntil.Value < Now)

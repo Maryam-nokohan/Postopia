@@ -34,6 +34,16 @@ public partial class Player {
         Fill(new Rect(p.x / s - 9, (Screen.height - p.y) / s - 9, 18, 18), Color.black);
         Fill(new Rect(p.x / s - 6, (Screen.height - p.y) / s - 6, 12, 12), c);
     }
+    // opponents you can see: everyone on the small map, otherwise the carrier or traced thieves
+    bool Spotted(Player p) => p.IsPostman != IsPostman && (Arena.Small || p.carrying.Value || (Tracking && !p.IsPostman));
+    // a label over an opponent, pinned to the screen edge when they are out of view
+    void Marker(Player p, float W, float H) {
+        var v = cam.WorldToViewportPoint(p.transform.position + Vector3.up * 1.4f);
+        if (v.z < 0) { v.x = v.x > .5f ? 0 : 1; v.y = .5f; }
+        var r = new Rect(Mathf.Clamp(v.x * W - 80, 10, W - 170), Mathf.Clamp((1 - v.y) * H - 20, 230, H - 280), 160, 36);
+        string who = p.carrying.Value ? "DRINK" : p.IsPostman ? "POSTMAN" : "THIEF";
+        Card(r, $"{who}  {Vector3.Distance(transform.position, p.transform.position):0} m", p.carrying.Value ? Color.yellow : Color.red, 18);
+    }
     void OnGUI() {
         var g = Game.I;
         if (!IsLocal || !g || !cam) return;
@@ -44,7 +54,7 @@ public partial class Player {
         if (struggle.Value) { StruggleHud(W, H); return; }
         if (mapOpen) { DrawFullMap(); return; }
         if (!Jammed) { Dot(GoalPos, Color.green); Dot(transform.position, Color.white); }
-        if (Tracking && !Jammed) foreach (var p in FindObjectsOfType<Player>()) if (!p.IsPostman) Dot(p.transform.position, Color.red);
+        if (!Jammed) foreach (var p in FindObjectsOfType<Player>()) if (Spotted(p)) { Dot(p.transform.position, Color.red); Marker(p, W, H); }
         if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
         if (flag.HasValue && !Jammed) {
             Dot(flag.Value, Color.yellow);

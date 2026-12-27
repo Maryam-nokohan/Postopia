@@ -7,6 +7,7 @@ using UnityEngine;
 public static class GameMode {
     public static bool Single;
     public static bool HumanPostman = true;
+    public static bool SmallMap = true;
 }
 
 public class Boot : MonoBehaviour {
@@ -75,7 +76,7 @@ public class Boot : MonoBehaviour {
         var button = new GUIStyle(GUI.skin.button) { fontSize = 20, fixedHeight = 44, margin = new RectOffset(4, 4, 6, 6) };
         var field = new GUIStyle(GUI.skin.textField) { fontSize = 20, fixedHeight = 36, alignment = TextAnchor.MiddleCenter };
 
-        GUILayout.BeginArea(new Rect(Screen.width / s / 2 - 190, 140, 380, 440), box);
+        GUILayout.BeginArea(new Rect(Screen.width / s / 2 - 190, 140, 380, 480), box);
         GUILayout.Label("POSTMEN VS THIEVES", title);
         GUILayout.Space(12);
 
@@ -91,9 +92,11 @@ public class Boot : MonoBehaviour {
             GUILayout.Label($"Players per team: {teamSize}", label);
             teamSize = Mathf.RoundToInt(GUILayout.HorizontalSlider(teamSize, 1, 4));
             GUILayout.Space(16);
+            GameMode.SmallMap = GUILayout.Toggle(GameMode.SmallMap, " Small map (no downtown)");
             if (GUILayout.Button("Start", button)) StartSingle();
             if (GUILayout.Button("Back", button)) page = Page.Main;
         } else {
+            GameMode.SmallMap = GUILayout.Toggle(GameMode.SmallMap, " Small map (host decides)");
             if (GUILayout.Button("Host", button)) {
                 GameMode.Single = false;
                 utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0"); nm.StartHost();

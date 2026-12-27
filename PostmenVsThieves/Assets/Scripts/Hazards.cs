@@ -6,7 +6,7 @@ public partial class Player {
     public NetworkVariable<bool> posse = new();
     public NetworkVariable<Vector3> cow0 = new(), cow1 = new(), cow2 = new();
     public NetworkVariable<int> cowStunned = new();
-    const float DowntownEdge = -232, CowboySpeed = 4.6f;
+    const float DowntownEdge = -232, CowboySpeed = 10;
     readonly double[] stunUntil = new double[3]; double safeUntil, warnUntil;
     Transform[] cowboys; Transform stars; static Camera localCam;
     static readonly List<Vector3> gum = new();
@@ -17,6 +17,7 @@ public partial class Player {
 
     void ServerTick(Game g) {
         GadgetServerTick(g);
+        if (rival || duel.Value) { DuelServerTick(g); return; } // cowboys wait until the fight is over
         // gum catches the first opponent who steps on it (drinks carriers included)
         for (int i = gum.Count - 1; i >= 0; i--)
             if (Vector3.Distance(Ground(transform.position), gum[i]) < 1.1f) {
@@ -89,7 +90,7 @@ public partial class Player {
             var look = transform.position - c.position; look.y = 0;
             bool stunned = (cowStunned.Value & (1 << i)) != 0;
             c.position = Vector3.Lerp(c.position, Cow(i).Value, 12 * Time.deltaTime);
-            if (struggle.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
+            if (struggle.Value && !duel.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
                 c.rotation = Quaternion.LookRotation(look) * Quaternion.Euler(-10 + Mathf.Sin(Time.time * 14) * 7, 0, Mathf.Sin(Time.time * 9) * 5);
                 continue;
             }

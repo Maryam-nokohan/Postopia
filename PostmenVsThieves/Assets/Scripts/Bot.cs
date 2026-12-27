@@ -122,7 +122,7 @@ public partial class Player {
         if (cc.isGrounded && vy < 0) vy = -2;
         if (jumpNow && cc.isGrounded && stickyUntil.Value <= Game.I.Now) vy = jump;
         vy -= gravity * Time.deltaTime;
-        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime);
+        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
         if (transform.position.y < -70) Teleport(Spawn);
     }
 

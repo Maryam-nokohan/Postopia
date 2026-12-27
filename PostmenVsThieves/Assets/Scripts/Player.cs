@@ -1,7 +1,7 @@
 using Unity.Netcode;
 using UnityEngine;
 public partial class Player : NetworkBehaviour {
-    public float speed = 20, jump = 9, gravity = 20; // Space to jump
+    public float speed = 15, jump = 9, gravity = 20; // Space to jump
     public NetworkVariable<bool> carrying = new();
     public NetworkVariable<double> shieldUntil = new(), dizzyUntil = new(), stickyUntil = new(), fastUntil = new();
     public NetworkVariable<int> item = new();
@@ -115,7 +115,7 @@ public partial class Player : NetworkBehaviour {
         if (Time.time < ladderUntil && stick.y > .2f) vy = 4; // walk into a ladder to climb it
         Climb();
         if (laptopOut) v *= .35f;
-        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime);
+        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
         if (transform.position.y < -70) Teleport(Spawn);
     }
     void Portals(Game g) {
@@ -139,11 +139,11 @@ public partial class Player : NetworkBehaviour {
             if (to.magnitude < best) { best = to.magnitude; target = p; }
         }
         if (!target) { TellClientRpc("No opponent is carrying the drink."); return; }
-        if (target.struggle.Value) { TellClientRpc("They are wrestling a cowboy! Wait for it..."); return; }
+        if (target.struggle.Value) { TellClientRpc("They are already in a fight! Wait for it..."); return; }
         if (target.Shielded) { TellClientRpc("Bubble shield! You can't take it."); return; }
         if (best > (target.Dizzy ? 5 : 3.5f)) { TellClientRpc($"Too far! Get closer ({best:0} m)."); return; }
-        target.carrying.Value = false; carrying.Value = true; credits.Value += 15;
-        target.TellClientRpc("Your drink was stolen! Grab it back!"); TellClientRpc($"You grabbed the {Brands.Drink}!");
+        if (g.Now < duelReadyAt || g.Now < target.duelReadyAt) { TellClientRpc("Catch your breath first..."); return; }
+        StartDuel(g, target);
     }
     [ServerRpc] void StoneServerRpc(Vector3 from, Vector3 dir) {
         var g = Game.I;
