@@ -14,11 +14,12 @@ public partial class Player {
 
     static int lastPlanFrame;
     float botPlanAt, botCheckAt, botGrabAt, botInReachSince = -1, botKeyAt;
-    int botStuck, botCue = -1;
+    int botStuck, botCue = -1; bool botSawLunge;
     Vector3 botLastPos, botPlanGoal;
 
     void BotUpdate(Game g) {
         if (struggle.Value) { BotStruggle(g); botLastPos = transform.position; return; }
+        if (InTongueFight) { BotTongue(g); botLastPos = transform.position; return; }
         bool playing = g.running.Value && g.endTime.Value - g.Now <= g.matchSeconds; // waits out the intro
         if (!playing) { route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
 
@@ -27,6 +28,10 @@ public partial class Player {
         var goal = BotGoal(out var opponent);
         if (opponent) BotAttack(g, opponent);
         else botInReachSince = -1;
+        if (!carrying.Value && FindLoose(out var drop) && Vector3.Distance(drop, transform.position) < 50) goal = drop;
+        bool incoming = Incoming();
+        if (incoming && !botSawLunge && cc.isGrounded && Random.value < .35f) vy = jump; // sometimes dodges
+        botSawLunge = incoming;
         BotWalk(goal);
     }
 
@@ -55,21 +60,21 @@ public partial class Player {
     void BotAttack(Game g, Player target) {
         var to = target.transform.position - transform.position;
         // thieves throw stones at a carrying postman
-        if (!IsPostman && !carrying.Value && !Dizzy && !target.Dizzy && !target.Shielded
-            && to.magnitude > 5 && to.magnitude < 20 && Time.time >= stoneReady) {
+        if (!IsPostman && !carrying.Value && !Dizzy && !target.Dizzy && !target.Shielded && !target.Safe
+            && to.magnitude > 4 && to.magnitude < 20 && Time.time >= stoneReady) {
             stoneReady = Time.time + Random.Range(6f, 9f);
             var from = transform.position + Vector3.up * .7f;
             var aim = target.transform.position + Vector3.up * .4f - from;
             StoneServerRpc(from, Quaternion.Euler(0, Random.Range(-BotAimError, BotAimError), 0) * aim.normalized);
         }
-        to.y *= .5f;
-        bool reach = !carrying.Value && !Dizzy && !target.Shielded && !target.struggle.Value
-            && to.magnitude < (target.Dizzy ? 4.5f : 3);
+        // then tongue them; a postman pecks a stolen package back
+        bool reach = !carrying.Value && !Dizzy && (IsPostman ? !target.Safe && to.magnitude < 9 && Mathf.Abs(to.y) < 1.5f
+            : CanTongue(target) && to.magnitude < TongueRange - 1);
         if (!reach) { botInReachSince = -1; return; }
         if (botInReachSince < 0) botInReachSince = Time.time;
         if (Time.time - botInReachSince < BotReaction || Time.time < botGrabAt) return;
         botGrabAt = Time.time + BotGrabCooldown;
-        StealServerRpc();
+        if (IsPostman) Lunge(Quaternion.Euler(0, Random.Range(-9f, 9f), 0) * to); else TryTongue(to);
     }
 
     void BotWalk(Vector3 goal) {
@@ -115,13 +120,16 @@ public partial class Player {
     void BotMove(Vector3 dir, bool jumpNow) {
         if (dir != Vector3.zero)
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir), 10 * Time.deltaTime);
-        float v = speed * BotSpeed;
+        float v = speed * BotSpeed * (1 - .07f * (botSlot % 3)); // not all in step
+        if (IsPostman && !GameMode.HumanPostman && carrying.Value) v *= .85f; // gives a human thief a chance
         if (fastUntil.Value > Game.I.Now) v *= 1.5f;
         if (Dizzy) v *= .4f;
         if (stickyUntil.Value > Game.I.Now) v *= .35f;
+        v *= ParcelSpeed;
         if (cc.isGrounded && vy < 0) vy = -2;
         if (jumpNow && cc.isGrounded && stickyUntil.Value <= Game.I.Now) vy = jump;
         vy -= gravity * Time.deltaTime;
+        LungeSteer(ref dir, ref v);
         cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
         if (transform.position.y < -70) Teleport(Spawn);
     }

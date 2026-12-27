@@ -1,7 +1,7 @@
 using UnityEngine;
 // Keyboard and mouse controls.
 public partial class Player {
-    bool grabPressed, usePressed, startPressed, jumpPressed;
+    bool grabPressed, passPressed, usePressed, startPressed, jumpPressed;
     Vector2 stick; Vector3 aimFrom, aimDir; Transform hand, offHand;
 
     void SetupHands() {
@@ -18,6 +18,7 @@ public partial class Player {
         }
         if (Input.GetKeyDown(KeyCode.Escape)) { if (mapOpen) SetMap(false); else Cursor.lockState = CursorLockMode.None; }
         grabPressed = Input.GetKeyDown(KeyCode.E);
+        passPressed = Input.GetKeyDown(KeyCode.G);
         jumpPressed = Input.GetKeyDown(KeyCode.Space);
         startPressed = Input.GetKeyDown(KeyCode.Return);
         stick = new Vector2(Input.GetAxisRaw("Horizontal"), Input.GetAxisRaw("Vertical"));

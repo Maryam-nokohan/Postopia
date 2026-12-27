@@ -121,7 +121,7 @@ public class CityBoost : MonoBehaviour {
     };
 
     // a private copy of each material, so glass, concrete and metal can be tuned without touching your files
-    Material Copy(Material source) {
+    public Material Copy(Material source) {
         if (copies.TryGetValue(source, out var m)) return m;
         m = copies[source] = new Material(source) { enableInstancing = true };
         string n = source.name;

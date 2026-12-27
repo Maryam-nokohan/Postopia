@@ -101,6 +101,12 @@ public class FrogVisual : MonoBehaviour {
         airTime = onGround ? 0 : airTime + Time.deltaTime;
         if (frog) frog.Set(speed, airTime < .12f);
         if (owner && cam) {
+            var me = GetComponent<Player>(); // empty hands hang lower, out of the way
+            if (frog) {
+                var rig = frog.transform.parent;
+                float low = me.carrying.Value || me.Held != Item.None ? -1.52f : me.IsPostman ? -1.66f : -1.58f;
+                var at = rig.localPosition; at.y = Mathf.MoveTowards(at.y, low, Time.deltaTime * .8f); rig.localPosition = at;
+            }
             var p = cam.transform.localPosition;
             if (p.y > 0 && !GetComponent<Player>().climbing) { p.y = eyeHeight; cam.transform.localPosition = p; } // frog eye level
         }

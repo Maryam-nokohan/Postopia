@@ -5,6 +5,8 @@ using UnityEngine;
 public class Game : NetworkBehaviour {
     public static Game I;
     public float matchSeconds = 300;
+    public const float RushSeconds = 60; // last minute: every score counts double
+    public bool Rush => running.Value && endTime.Value - Now <= RushSeconds;
     public const float Intro = 7;
     public NetworkVariable<int> postScore = new(), thiefScore = new(), target = new(1);
     public NetworkVariable<bool> smallMap = new(), running = new(), portalOn = new(), portalWarn = new();
@@ -30,7 +32,7 @@ public class Game : NetworkBehaviour {
     public void StartMatch() {
         postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; target.Value = Arena.NextDelivery();
         endTime.Value = Now + matchSeconds + Intro; running.Value = true;
-        foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.RespawnClientRpc(); }
+        foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.ResetTheft(); p.RespawnClientRpc(); }
     }
     void Update() {
         Arena.Apply(smallMap.Value);
@@ -40,14 +42,18 @@ public class Game : NetworkBehaviour {
         foreach (var p in FindObjectsOfType<Player>()) {
             var pos = p.transform.position;
             if (p.IsPostman) {
-                if (!p.carrying.Value && Near(pos, "PostOffice", 4)) { p.carrying.Value = true; p.sips.Value = 0; }
+                if (!p.carrying.Value && Near(pos, "PostOffice", 4)) p.PickUp();
                 else if (p.carrying.Value && Near(pos, "Delivery_" + target.Value, 2.5f)) {
-                    p.carrying.Value = false; p.credits.Value += 30; Explain(p, $"DELIVERED! +{3 - p.sips.Value} points. Get the next one at the Post Office."); postScore.Value += 3 - p.sips.Value; target.Value = Arena.NextDelivery();
+                    int what = p.parcel.Value, bonus = Mathf.Min(p.streak.Value, 1) + (p.relayed.Value ? 1 : 0);
+                    int points = (Mathf.Max(1, Player.DeliveryPoints(what) - (what == (int)Parcel.Chips ? 0 : p.sips.Value)) + bonus) * (Rush ? 2 : 1);
+                    p.carrying.Value = false; p.streak.Value++; p.credits.Value += Player.DeliveryCredits(what);
+                    Explain(p, $"DELIVERED! +{points} points{(bonus > 0 ? " with bonus" : "")}. Streak x{p.streak.Value}");
+                    postScore.Value += points; target.Value = Arena.NextDelivery();
                 }
-            } else if (p.carrying.Value && Near(pos, "Garage", 4)) { p.carrying.Value = false; thiefScore.Value += 2; p.credits.Value += 30; Explain(p, "Drink stashed in your Garage! +2 points."); }
+            } else if (p.carrying.Value && Near(pos, "Garage", 4)) { int points = Player.StashPoints(p.parcel.Value) * (Rush ? 2 : 1); p.carrying.Value = false; thiefScore.Value += points; p.credits.Value += 30; Explain(p, $"Stashed in your Garage! +{points} points."); }
             if (p.carrying.Value && p.shieldUntil.Value < Now)
                 foreach (var h in GameObject.FindGameObjectsWithTag("Respawn")) // hunters
-                    if (p.carrying.Value && Vector3.Distance(pos, h.transform.position) < 1.8f) { p.carrying.Value = false; Explain(p, "A hunter knocked your drink away!"); }
+                    if (p.carrying.Value && Vector3.Distance(pos, h.transform.position) < 1.8f) { p.carrying.Value = false; p.streak.Value = 0; Explain(p, "A hunter knocked your drink away!"); }
             if (!p.carrying.Value) p.leaking.Value = false;
         }
     }

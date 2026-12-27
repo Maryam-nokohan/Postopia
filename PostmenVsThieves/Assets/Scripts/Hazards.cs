@@ -17,7 +17,14 @@ public partial class Player {
 
     void ServerTick(Game g) {
         GadgetServerTick(g);
-        if (rival || duel.Value) { DuelServerTick(g); return; } // cowboys wait until the fight is over
+        PeckServerTick(g);
+        // cowboys wait until a tongue fight is over
+        if (tonguedBy.Value >= 0) { TongueServerTick(g); return; }
+        if (licking.Value >= 0) {
+            var victim = ById(licking.Value);
+            if (!victim || victim.tonguedBy.Value != (long)NetworkObjectId) licking.Value = -1;
+            return;
+        }
         // gum catches the first opponent who steps on it (drinks carriers included)
         for (int i = gum.Count - 1; i >= 0; i--)
             if (Vector3.Distance(Ground(transform.position), gum[i]) < 1.1f) {
@@ -90,7 +97,7 @@ public partial class Player {
             var look = transform.position - c.position; look.y = 0;
             bool stunned = (cowStunned.Value & (1 << i)) != 0;
             c.position = Vector3.Lerp(c.position, Cow(i).Value, 12 * Time.deltaTime);
-            if (struggle.Value && !duel.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
+            if (struggle.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
                 c.rotation = Quaternion.LookRotation(look) * Quaternion.Euler(-10 + Mathf.Sin(Time.time * 14) * 7, 0, Mathf.Sin(Time.time * 9) * 5);
                 continue;
             }
@@ -102,8 +109,8 @@ public partial class Player {
             stars = new GameObject("DizzyStars").transform; stars.SetParent(transform, false);
             for (int i = 0; i < 5; i++) Fx.Star(stars);
         }
-        stars.gameObject.SetActive(Dizzy);
-        if (!Dizzy) return;
+        stars.gameObject.SetActive(Dizzy && !IsLocal); // your own are shown on the HUD, not across your view
+        if (!Dizzy || IsLocal) return;
         // lower and further out for yourself, so the stars pass through your view
         stars.localPosition = Vector3.up * (IsLocal ? .9f : 1.3f);
         for (int i = 0; i < 5; i++) {

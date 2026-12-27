@@ -7,7 +7,7 @@ using UnityEngine;
 public static class GameMode {
     public static bool Single;
     public static bool HumanPostman = true;
-    public static bool SmallMap = true;
+    public static bool SmallMap = false;
 }
 
 public class Boot : MonoBehaviour {

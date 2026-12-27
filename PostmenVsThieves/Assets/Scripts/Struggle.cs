@@ -21,14 +21,14 @@ public partial class Player {
 
     double nextCueAt; int cueNumber;                     // server
     bool struggling, cueSeen, lastGood, resultWon;       // owner
-    bool resultDuel; int answered = -1; float shownGrip, flashUntil, resultUntil;
+    int answered = -1; float shownGrip, flashUntil, resultUntil;
     GameObject tug;
 
     // ---------- server ----------
     void StartStruggle(Game g, int cowboy) {
         thiefIndex.Value = cowboy; grip.Value = .5f; cue.Value = -1;
         nextCueAt = g.Now + ReadyTime; fightEnd.Value = g.Now + ReadyTime + FightTime;
-        duel.Value = false; struggle.Value = true;
+        struggle.Value = true;
     }
     void CancelStruggle() { if (struggle.Value) { struggle.Value = false; cue.Value = -1; } }
 
@@ -49,7 +49,6 @@ public partial class Player {
         grip.Value = Mathf.Clamp01(grip.Value + (good ? GoodPull : -BadPull));
         cue.Value = -1; nextCueAt = g.Now + CueGap;
         PullClientRpc(good);
-        if (rival) { DuelPulled(g); return; }
         if (grip.Value >= .999f) EndStruggle(g, true);
         else if (grip.Value <= .001f) EndStruggle(g, false);
     }
@@ -61,7 +60,7 @@ public partial class Player {
     void EndStruggle(Game g, bool won) {
         struggle.Value = false; cue.Value = -1; posse.Value = false;
         warnUntil = g.Now + (won ? SafeAfterWin : 3);
-        if (!won) carrying.Value = false;
+        if (!won) { carrying.Value = false; streak.Value = 0; }
         EscapeClientRpc(Cow(0).Value, Cow(1).Value, Cow(2).Value, thiefIndex.Value, won);
     }
 
@@ -69,7 +68,7 @@ public partial class Player {
     [ClientRpc] void EscapeClientRpc(Vector3 a, Vector3 b, Vector3 c, int thief, bool won) {
         var at = new[] { a, b, c };
         for (int i = 0; i < 3; i++) StartCoroutine(Vanish(at[i], transform.position, i == thief, i == thief && !won));
-        if (IsLocal) { resultDuel = false; resultWon = won; resultUntil = Time.time + 3; msgUntil = 0; }
+        if (IsLocal) { resultWon = won; resultUntil = Time.time + 3; msgUntil = 0; }
     }
     IEnumerator Vanish(Vector3 pos, Vector3 victim, bool thief, bool hasDrink) {
         var c = Fx.Cowboy();
@@ -115,7 +114,7 @@ public partial class Player {
         cc.Move(Vector3.up * vy * Time.deltaTime);
 
         // turn to face the cowboy
-        var to = (duel.Value ? rivalPos.Value : Cow(thiefIndex.Value).Value) - transform.position; to.y = 0;
+        var to = Cow(thiefIndex.Value).Value - transform.position; to.y = 0;
         float ease = 1 - Mathf.Exp(-10 * Time.deltaTime);
         if (to != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), ease);
         pitch = Mathf.Lerp(pitch, 10, ease);
@@ -140,9 +139,8 @@ public partial class Player {
         if (mapOpen) SetMap(false);
         // the drink, with the cowboy's hands pulling on the far side
         tug = new GameObject("TugOfWar"); tug.transform.SetParent(cam.transform, false);
-        Model("MareDrink", tug.transform, Vector3.zero, 1);
-        Color skin = new(.95f, .72f, .5f), coat = !duel.Value ? new Color(.45f, .25f, .1f) : IsPostman ? Color.red : Color.blue;
-        if (duel.Value) skin = new Color(.4f, .75f, .3f); // frog hands
+        Model(parcel.Value == (int)Parcel.Chips ? "Chips" : "MareDrink", tug.transform, Vector3.zero, 1);
+        Color skin = new(.95f, .72f, .5f), coat = new(.45f, .25f, .1f);
         foreach (int s in new[] { -1, 1 }) {
             Fx.Block(PrimitiveType.Sphere, tug.transform, new Vector3(s * .075f, .1f, .03f), Vector3.one * .075f, skin, null);
             var arm = Fx.Block(PrimitiveType.Cube, tug.transform, new Vector3(s * .13f, .1f, .16f), new Vector3(.065f, .065f, .26f), coat, null);
@@ -184,12 +182,12 @@ public partial class Player {
         if (flash) { var edge = lastGood ? mine : foe; edge.a = (flashUntil - Time.time) * 1.6f; Box(new Rect(0, 0, W, H), edge, 0, 14); }
 
         Words(new Rect(mid - 450, 84, 900, 70), "PACKAGE STRUGGLE", 56, gold);
-        Words(new Rect(mid - 450, 150, 900, 36), duel.Value ? $"Win the {Brands.Drink} from the {(IsPostman ? "thief" : "postman")}!" : $"A cowboy grabbed your {Brands.Drink}. Pull it back!", 24, Color.white);
+        Words(new Rect(mid - 450, 150, 900, 36), $"A cowboy grabbed your {ParcelName(parcel.Value)}. Pull it back!", 24, Color.white);
 
         // tug-of-war bar
         var bar = new Rect(mid - 400, H - 370, 800, 34);
         Box(new Rect(bar.x - 24, bar.y - 66, bar.width + 48, 348), panel, 24);
-        Words(new Rect(bar.x, bar.y - 54, 220, 40), !duel.Value ? "COWBOY" : IsPostman ? "THIEF" : "POSTMAN", 26, foe);
+        Words(new Rect(bar.x, bar.y - 54, 220, 40), "COWBOY", 26, foe);
         Words(new Rect(bar.xMax - 220, bar.y - 54, 220, 40), "YOU", 26, mine);
         string shout = flash ? (lastGood ? "NICE PULL!" : "IT'S SLIPPING!") : shownGrip > .75f ? "ALMOST YOURS!" : shownGrip < .25f ? "HOLD ON!" : "";
         Words(new Rect(mid - 180, bar.y - 54, 360, 40), shout, 28, flash ? (lastGood ? mine : foe) : gold);
@@ -239,9 +237,8 @@ public partial class Player {
         Color c = resultWon ? new Color(.25f, .9f, .5f) : new Color(1, .32f, .3f);
         var r = new Rect(mid - 360, 250, 720, 140);
         Box(r, new Color(.06f, .04f, .11f, .92f), 24); Box(r, c, 24, 4);
-        Words(new Rect(r.x, r.y + 12, r.width, 70), resultWon ? (resultDuel ? "YOU WON IT!" : "YOU KEPT IT!") : (resultDuel ? "YOU LOST!" : "PACKAGE STOLEN!"), 52, c);
-        Words(new Rect(r.x, r.y + 86, r.width, 40), resultDuel ? (resultWon ? "The drink is yours. Run!" : "You're dizzy for a moment. Then go get it back!")
-            : resultWon ? "The cowboy vanished in a puff of smoke. Keep moving!"
+        Words(new Rect(r.x, r.y + 12, r.width, 70), resultWon ? "YOU KEPT IT!" : "PACKAGE STOLEN!", 52, c);
+        Words(new Rect(r.x, r.y + 86, r.width, 40), resultWon ? "The cowboy vanished in a puff of smoke. Keep moving!"
             : IsPostman ? "He got away in the smoke. Go back to the Post Office." : "He got away in the smoke. Go grab another one.", 23, Color.white);
     }
 }

@@ -29,6 +29,8 @@ public partial class Player : NetworkBehaviour {
         transform.Find("Body").GetComponent<Renderer>().material.color = IsPostman ? Color.blue : Color.red;
         if (IsBot) { // a bot keeps its collider so it can walk, on the layer rays ignore
             gameObject.layer = 2;
+            foreach (var other in FindObjectsOfType<Player>()) // bots must not climb on each other
+                if (other != this && other.IsBot && other.cc) Physics.IgnoreCollision(cc, other.cc);
             Teleport(Spawn);
             return;
         }
@@ -45,7 +47,7 @@ public partial class Player : NetworkBehaviour {
         cam.nearClipPlane = .05f; localCam = cam;
         gameObject.layer = 2;
         CreateMap(); SetupView(); SetupHands();
-        can = Model("MareDrink", hand, new Vector3(0, -.14f, 0), 1);
+        can = Model("MareDrink", hand, new Vector3(0, -.14f, 0), 1); can.SetActive(false); // the package box replaced this bottle
         sling = new GameObject("Slingshot"); sling.transform.SetParent(offHand, false);
         foreach (int s in new[] { -1, 1 }) Fx.Block(PrimitiveType.Cube, sling.transform, new Vector3(s * .05f, .08f, 0), new Vector3(.025f, .14f, .025f), new Color(.5f, .3f, .1f), null).transform.localRotation = Quaternion.Euler(0, 0, -s * 20);
         Fx.Block(PrimitiveType.Cube, sling.transform, new Vector3(0, -.03f, 0), new Vector3(.03f, .12f, .03f), new Color(.5f, .3f, .1f), null);
@@ -66,35 +68,40 @@ public partial class Player : NetworkBehaviour {
     public void Say(string s) { msg = s; msgUntil = Time.time + 3; }
 
     void Update() {
-        box.SetActive(carrying.Value);
+        ShowBackpack();
         Stars();
         GadgetVisuals();
         var g = Game.I;
         if (!g || !IsSpawned) return;
         if (IsServer) ServerTick(g);
         Posse();
+        TongueVisual();
+        LooseVisual();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
         ReadInput();
         if (struggle.Value) { StruggleUpdate(); return; }
         EndStruggleView();
+        if (InTongueFight) { TongueUpdate(); return; }
+        EndTongueView();
         GadgetUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
-        if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? $"Fetch the {Brands.Drink} at the Post Office!" : $"Hit a postman, then grab the {Brands.Drink}!"); }
+        if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? "Fetch a package at the Post Office!" : "Stone a postman, then tongue their package!"); }
         wasRunning = g.running.Value;
         ShowHands();
         if (intro) return;
         Move(); Portals(g); UpdateMap();
         if (pending) { Teleport(pending.position); portalLock = Time.time + 3; pending = null; WarpFx(); }
         if (!g.running.Value) return;
-        if (grabPressed && !ClawUse()) StealServerRpc();
+        if (grabPressed && !ClawUse()) { if (IsPostman) LungeServerRpc(aimDir); else TongueServerRpc(aimDir); }
+        if (passPressed && carrying.Value) PassServerRpc(aimDir);
         if (usePressed) {
             if (Held != Item.None) { brandUses++; Say($"{Brands.Name(Held)}: {Brands.Hint(Held)}"); UseItemServerRpc(aimDir); }
             else if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 5; StoneServerRpc(aimFrom, aimDir); }
         }
     }
     void ShowHands() {
-        can.SetActive(carrying.Value);
+        ShowParcel();
         sling.SetActive(!IsPostman && Held == Item.None);
         if (shownItem == item.Value) return;
         shownItem = item.Value;
@@ -109,12 +116,14 @@ public partial class Player : NetworkBehaviour {
         if (Time.time < boostUntil || fastUntil.Value > Game.I.Now) v *= 1.5f;
         if (Dizzy) v *= .4f;
         if (stickyUntil.Value > Game.I.Now) v *= .35f;
+        v *= ParcelSpeed;
         if (cc.isGrounded && vy < 0) vy = -2;
         if (jumpPressed && cc.isGrounded && stickyUntil.Value <= Game.I.Now) vy = jump; // no jumping while stuck in gum
         vy -= gravity * Time.deltaTime;
         if (Time.time < ladderUntil && stick.y > .2f) vy = 4; // walk into a ladder to climb it
         Climb();
         if (laptopOut) v *= .35f;
+        LungeSteer(ref dir, ref v);
         cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
         if (transform.position.y < -70) Teleport(Spawn);
     }
@@ -128,37 +137,22 @@ public partial class Player : NetworkBehaviour {
 
     // ---------- server ----------
     [ClientRpc] void TellClientRpc(string s) { if (IsLocal) Say(s); }
-    [ServerRpc] void StealServerRpc() {
-        var g = Game.I;
-        if (carrying.Value || struggle.Value || !g.running.Value) return;
-        if (dizzyUntil.Value > g.Now) { TellClientRpc("You're too dizzy to grab!"); return; }
-        Player target = null; float best = float.MaxValue;
-        foreach (var p in FindObjectsOfType<Player>()) {
-            if (p.IsPostman == IsPostman || !p.carrying.Value) continue;
-            var to = p.transform.position - transform.position; to.y *= .5f; // forgiving when one of you is jumping
-            if (to.magnitude < best) { best = to.magnitude; target = p; }
-        }
-        if (!target) { TellClientRpc("No opponent is carrying the drink."); return; }
-        if (target.struggle.Value) { TellClientRpc("They are already in a fight! Wait for it..."); return; }
-        if (target.Shielded) { TellClientRpc("Bubble shield! You can't take it."); return; }
-        if (best > (target.Dizzy ? 5 : 3.5f)) { TellClientRpc($"Too far! Get closer ({best:0} m)."); return; }
-        if (g.Now < duelReadyAt || g.Now < target.duelReadyAt) { TellClientRpc("Catch your breath first..."); return; }
-        StartDuel(g, target);
-    }
     [ServerRpc] void StoneServerRpc(Vector3 from, Vector3 dir) {
         var g = Game.I;
         if (IsPostman || !g.running.Value) return;
         dir.Normalize(); Player hit = null; float best = 14; // degrees of aim assist
         foreach (var p in FindObjectsOfType<Player>()) {
             var to = p.transform.position + Vector3.up * .4f - from; float angle = Vector3.Angle(dir, to);
-            if (!p.IsPostman || p.Shielded || to.magnitude > 24 || angle >= best) continue;
+            if (!p.IsPostman || p.Shielded || p.InTongueFight || to.magnitude > 24 || angle >= best) continue;
             if (Physics.Linecast(from, p.transform.position + Vector3.up * .4f, out var wall, ~(1 << 2), QueryTriggerInteraction.Ignore) && !wall.collider.GetComponentInParent<Player>()) continue;
             hit = p; best = angle;
         }
         StoneClientRpc(from, hit ? hit.transform.position + Vector3.up * .8f : from + dir * 24);
         if (!hit) return;
-        hit.dizzyUntil.Value = g.Now + 4;
-        hit.TellClientRpc("BONK! You're dizzy!"); TellClientRpc("Direct hit! Go grab the drink!");
+        if (hit.Safe) { TellClientRpc("They just escaped. Stones bounce off for now!"); return; }
+        if (g.Now < hit.noStunUntil) { TellClientRpc("Too soon! They're shaking off the last one."); return; }
+        hit.dizzyUntil.Value = g.Now + 4; hit.noStunUntil = g.Now + 4 + DizzyImmunity;
+        hit.TellClientRpc("BONK! You're dizzy!"); TellClientRpc(hit.carrying.Value ? "Direct hit! Get close and press E!" : "Direct hit!");
     }
     [ClientRpc] void StoneClientRpc(Vector3 a, Vector3 b) => Fx.Stone(a, b);
     System.Collections.IEnumerator Cinematic() {
