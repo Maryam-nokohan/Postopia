@@ -143,7 +143,7 @@ public partial class Player {
     }
     [ClientRpc] void UseClientRpc(Item used) {
         if (used == Item.BubbleGum) StartCoroutine(BlowBubble());
-        if (!IsOwner) return;
+        if (!IsLocal) return;
         if (HasGadgetArms && FrogGadgets.Has(used)) cam.GetComponentInChildren<FrogGadgets>().Use(used);
         else StartCoroutine(HandAnimation(used));
     }

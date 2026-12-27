@@ -1,14 +1,14 @@
 using Unity.Netcode;
 using UnityEngine;
 public partial class Player : NetworkBehaviour {
-    public float speed = 6, jump = 9, gravity = 20; // Space to jump
+    public float speed = 20, jump = 9, gravity = 20; // Space to jump
     public NetworkVariable<bool> carrying = new();
     public NetworkVariable<double> shieldUntil = new(), dizzyUntil = new(), stickyUntil = new(), fastUntil = new();
     public NetworkVariable<int> item = new();
     public NetworkVariable<bool> leaking = new(), plugged = new(); // kept for the Game and frog scripts
     public NetworkVariable<int> sips = new();
     public bool climbing;
-    public bool IsPostman => OwnerClientId % 2 == 0;
+    public bool IsPostman => IsBot ? botPostman : GameMode.Single ? GameMode.HumanPostman : OwnerClientId % 2 == 0;
     public Item Held => (Item)item.Value;
     public bool Dizzy => Game.I && dizzyUntil.Value > Game.I.Now;
     CharacterController cc; Camera cam; GameObject box, menuCamera, can, heldItem, sling;
@@ -16,7 +16,7 @@ public partial class Player : NetworkBehaviour {
     bool intro, wasRunning; Transform pending; string msg = "";
 
     void OnTriggerStay(Collider c) {
-        if (!IsOwner) return;
+        if (!IsLocal) return;
         if (c.GetComponent<LadderZone>()) ladderUntil = Time.time + .15f;
         var t = c.GetComponent<Trap>();
         if (!t) return;
@@ -27,6 +27,11 @@ public partial class Player : NetworkBehaviour {
         cc = GetComponent<CharacterController>();
         box = transform.Find("Box").gameObject;
         transform.Find("Body").GetComponent<Renderer>().material.color = IsPostman ? Color.blue : Color.red;
+        if (IsBot) { // a bot keeps its collider so it can walk, on the layer rays ignore
+            gameObject.layer = 2;
+            Teleport(Spawn);
+            return;
+        }
         if (!IsOwner) {
             cc.enabled = false;
             var block = new GameObject("Block") { layer = 2 }; block.transform.SetParent(transform, false); // so you can't walk through other players
@@ -47,11 +52,11 @@ public partial class Player : NetworkBehaviour {
         Teleport(Spawn);
     }
     public override void OnNetworkDespawn() {
-        if (!IsOwner) return;
+        if (!IsLocal) return;
         Cursor.lockState = CursorLockMode.None;
         if (menuCamera) menuCamera.SetActive(true);
     }
-    Vector3 Spawn => Game.Mark(IsPostman ? "PostSpawn" : "ThiefSpawn") + Vector3.right * (OwnerClientId / 2) * 1.5f;
+    Vector3 Spawn => Game.Mark(IsPostman ? "PostSpawn" : "ThiefSpawn") + Vector3.right * (IsBot ? botSlot : (int)(OwnerClientId / 2)) * 1.5f;
     void Teleport(Vector3 p) { cc.enabled = false; transform.position = p + Vector3.up * 1.2f; cc.enabled = true; vy = 0; }
     [ClientRpc] public void RespawnClientRpc() {
         if (!IsOwner) return;
@@ -68,6 +73,7 @@ public partial class Player : NetworkBehaviour {
         if (!g || !IsSpawned) return;
         if (IsServer) ServerTick(g);
         Posse();
+        if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
         ReadInput();
         if (struggle.Value) { StruggleUpdate(); return; }
@@ -121,7 +127,7 @@ public partial class Player : NetworkBehaviour {
     void Go(string mark, string say) { Teleport(Game.Mark(mark)); portalLock = Time.time + 3; WarpFx(); Say(say); }
 
     // ---------- server ----------
-    [ClientRpc] void TellClientRpc(string s) { if (IsOwner) Say(s); }
+    [ClientRpc] void TellClientRpc(string s) { if (IsLocal) Say(s); }
     [ServerRpc] void StealServerRpc() {
         var g = Game.I;
         if (carrying.Value || struggle.Value || !g.running.Value) return;

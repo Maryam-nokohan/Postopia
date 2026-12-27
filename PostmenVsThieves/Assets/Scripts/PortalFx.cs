@@ -57,7 +57,7 @@ public class PortalFx : MonoBehaviour {
         if (open && Time.time > closeAt) { open = false; nextOpen = Time.time + Random.Range(45, 75); }
         if (warning && Time.time > openAt) { warning = false; open = true; closeAt = Time.time + 6; }
         if (!open && !warning && Time.time > nextOpen) {
-            var all = FindObjectsOfType<Player>();
+            var all = System.Array.FindAll(FindObjectsOfType<Player>(), x => !x.IsBot);
             var p = all.Length > 0 ? all[Random.Range(0, all.Length)] : null;
             const int solid = ~(1 << 2);
             if (p && p.transform.position.y > -3) {

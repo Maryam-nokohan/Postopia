@@ -16,7 +16,7 @@ public class FrogVisual : MonoBehaviour {
     IEnumerator Start() {
         var net = GetComponent<NetworkObject>();
         while (!net.IsSpawned) yield return null;
-        owner = net.IsOwner; cc = GetComponent<CharacterController>();
+        owner = net.IsOwner && !GetComponent<Player>().IsBot; cc = GetComponent<CharacterController>();
         var body = transform.Find("Body");
         if (body) body.GetComponent<Renderer>().enabled = false;
         if (owner) {

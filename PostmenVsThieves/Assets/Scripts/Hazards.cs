@@ -104,11 +104,11 @@ public partial class Player {
         stars.gameObject.SetActive(Dizzy);
         if (!Dizzy) return;
         // lower and further out for yourself, so the stars pass through your view
-        stars.localPosition = Vector3.up * (IsOwner ? .9f : 1.3f);
+        stars.localPosition = Vector3.up * (IsLocal ? .9f : 1.3f);
         for (int i = 0; i < 5; i++) {
             float a = Time.time * 4 + i * Mathf.PI * .4f;
             var s = stars.GetChild(i);
-            s.localPosition = new Vector3(Mathf.Cos(a), Mathf.Sin(a * 2) * .12f, Mathf.Sin(a)) * (IsOwner ? .9f : .6f);
+            s.localPosition = new Vector3(Mathf.Cos(a), Mathf.Sin(a * 2) * .12f, Mathf.Sin(a)) * (IsLocal ? .9f : .6f);
             s.rotation = Quaternion.LookRotation(localCam ? s.position - localCam.transform.position : Vector3.forward) * Quaternion.Euler(0, 0, Time.time * 200);
         }
     }

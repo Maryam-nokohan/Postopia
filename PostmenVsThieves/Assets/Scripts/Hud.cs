@@ -36,7 +36,7 @@ public partial class Player {
     }
     void OnGUI() {
         var g = Game.I;
-        if (!IsOwner || !g || !cam) return;
+        if (!IsLocal || !g || !cam) return;
         float s = Screen.height / 1080f, W = Screen.width / s, H = 1080, mid = W / 2;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }

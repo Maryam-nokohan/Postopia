@@ -68,7 +68,7 @@ public partial class Player {
     [ClientRpc] void EscapeClientRpc(Vector3 a, Vector3 b, Vector3 c, int thief, bool won) {
         var at = new[] { a, b, c };
         for (int i = 0; i < 3; i++) StartCoroutine(Vanish(at[i], transform.position, i == thief, i == thief && !won));
-        if (IsOwner) { resultWon = won; resultUntil = Time.time + 3; msgUntil = 0; }
+        if (IsLocal) { resultWon = won; resultUntil = Time.time + 3; msgUntil = 0; }
     }
     IEnumerator Vanish(Vector3 pos, Vector3 victim, bool thief, bool hasDrink) {
         var c = Fx.Cowboy();
@@ -102,7 +102,7 @@ public partial class Player {
     }
 
     // ---------- owner ----------
-    [ClientRpc] void PullClientRpc(bool good) { if (IsOwner) { lastGood = good; flashUntil = Time.time + .45f; } }
+    [ClientRpc] void PullClientRpc(bool good) { if (IsLocal) { lastGood = good; flashUntil = Time.time + .45f; } }
 
     void StruggleUpdate() {
         if (!struggling) BeginStruggleView();
