@@ -255,7 +255,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 0
+  GlobalObjectIdHash: 2211636972
   InScenePlacedSourceGlobalObjectIdHash: 0
   DeferredDespawnTick: 0
   Ownership: 1
@@ -436,6 +436,8 @@ MonoBehaviour:
   armsIdle: {fileID: -623603649343465320, guid: e824c64bc377b8640b036e72aa4eacf8, type: 3}
   armsRun: {fileID: -623603649343465320, guid: 045d340deef9b0241a05f2a7b868ab07, type: 3}
   armsJump: {fileID: -623603649343465320, guid: f22598cb4428876419947db18cb9e593, type: 3}
+  storkBody: {fileID: 1154906914856227864, guid: 06371dc4cf75a450298d86964e69f205, type: 3}
+  storkArms: {fileID: 8082942234071816516, guid: 761dd4617b73149178fd5bcc0e4f71e5, type: 3}
   demoFrogs: 0
   eyeHeight: 0.55
   modelYaw: 0
