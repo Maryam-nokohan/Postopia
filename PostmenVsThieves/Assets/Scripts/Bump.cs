@@ -72,17 +72,17 @@ public partial class Player {
     }
 
     // ---------- anime speed lines ----------
-    static Texture2D streak;
+    static Texture2D lineTexture;
     void SpeedLines(float W, float H) {
         float k = Mathf.InverseLerp(speed * .7f, speed * 1.4f, pace);
         if (k <= .02f) return;
-        if (!streak) {
-            streak = new Texture2D(128, 16) { wrapMode = TextureWrapMode.Clamp };
+        if (!lineTexture) {
+            lineTexture = new Texture2D(128, 16) { wrapMode = TextureWrapMode.Clamp };
             for (int y = 0; y < 16; y++) for (int x = 0; x < 128; x++) {
                 float u = x / 127f, v = Mathf.Abs(y - 7.5f) / 7.5f; // needle: thin inside, thick outside
-                streak.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((u - v) * 3) * u));
+                lineTexture.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01((u - v) * 3) * u));
             }
-            streak.Apply();
+            lineTexture.Apply();
         }
         var keep = GUI.matrix; var old = GUI.color;
         float s = Screen.height / 1080f, far = new Vector2(W, H).magnitude / 2;
@@ -93,7 +93,7 @@ public partial class Player {
             float inner = far * Mathf.Lerp(.72f, .45f, k) + n * far * .2f;
             GUI.color = new Color(1, 1, 1, (.25f + .55f * k) * (.5f + n * .5f));
             GUIUtility.RotateAroundPivot(i * 360f / count + n * 8, mid * s);
-            GUI.DrawTexture(new Rect(mid.x + inner, mid.y - 6, far - inner + 60, 4 + n * 14), streak);
+            GUI.DrawTexture(new Rect(mid.x + inner, mid.y - 6, far - inner + 60, 4 + n * 14), lineTexture);
             GUI.matrix = keep;
         }
         GUI.color = old;
