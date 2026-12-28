@@ -158,7 +158,25 @@ public partial class Player {
         if (used == Item.BubbleGum) StartCoroutine(BlowBubble());
         if (!IsLocal) return;
         if (HasGadgetArms && FrogGadgets.Has(used)) cam.GetComponentInChildren<FrogGadgets>().Use(used);
-        else StartCoroutine(HandAnimation(used));
+        else StartCoroutine(Visual.Stork ? StorkHandAnimation(used) : HandAnimation(used));
+    }
+    // same timing as HandAnimation, but the item stays in the stork's right hand
+    IEnumerator StorkHandAnimation(Item used) {
+        bool gum = used == Item.StickyGum || used == Item.BubbleGum;
+        var stork = Visual.Stork; var prop = Model(used.ToString(), cam.transform, Vector3.zero, 1);
+        var grip = stork.HoldItem(prop); usingHand = true;
+        if (gum) Say("Chewing...");
+        float time = UseTime(used);
+        for (float t = 0; t < time && prop; t += Time.deltaTime) {
+            float k = Mathf.SmoothStep(0, 1, t / time * 2.5f) * Mathf.SmoothStep(0, 1, (time - t) * 5);
+            stork.raise = k;
+            float tilt = used == Item.EnergyDrink ? -70 * k : used == Item.Chips ? Mathf.Sin(t * 30) * 12 : 0;
+            grip.turn = StorkAnim.Upright * Quaternion.Euler(tilt, 180, 0);
+            if (gum && t > .7f) prop.SetActive(false); // it is in your mouth now
+            yield return null;
+        }
+        stork.raise = 0; usingHand = false;
+        if (prop) Destroy(prop);
     }
     IEnumerator HandAnimation(Item used) {
         bool gum = used == Item.StickyGum || used == Item.BubbleGum;

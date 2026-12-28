@@ -5,6 +5,7 @@ public enum Act { None, Hold, Throw, Catch, Pickup, Drink, Lash, Reel, Punch, Sl
 public class HandAnim : MonoBehaviour {
     Transform rUp, rLow, rEnd, lUp, lLow, lEnd, frame; bool firstPerson; FrogAnim mover;
     Act shot; float shotAt; Act loop; float loopUntil, loopWeight;
+    [System.NonSerialized] public bool clipHold; // the stork has its own clips for picking up and carrying
     public Transform RightHand => rEnd;
     public Transform LeftHand => lEnd;
 
@@ -15,8 +16,8 @@ public class HandAnim : MonoBehaviour {
             else if (t.name.EndsWith("LeftArm")) lUp = t; else if (t.name.EndsWith("LeftForeArm")) lLow = t; else if (t.name.EndsWith("LeftHand")) lEnd = t;
         }
     }
-    public void Play(Act a) { shot = a; shotAt = Time.time; }
-    public void Loop(Act a) { loop = a; loopUntil = Time.time + .1f; }
+    public void Play(Act a) { if (clipHold && a == Act.Pickup) return; shot = a; shotAt = Time.time; }
+    public void Loop(Act a) { if (clipHold && a == Act.Hold) return; loop = a; loopUntil = Time.time + .1f; }
 
     static Vector3 V(float x, float y, float z) => new(x, y, z);
     // key times and hand places, in metres from the eyes: right, up, forward
@@ -45,7 +46,13 @@ public class HandAnim : MonoBehaviour {
         bool looping = Time.time < loopUntil;
         loopWeight = Mathf.MoveTowards(loopWeight, looping ? 1 : 0, Time.deltaTime * 6);
         Vector3 r = default, l = default; float w = 0;
-        if (loopWeight > 0) { Cycle(loop, out r, out l); w = loopWeight; }
+        if (loopWeight > 0) {
+            Cycle(loop, out r, out l); w = loopWeight;
+            if (clipHold && firstPerson) { // the stork's hands are big: keep them lower, wider and closer
+                var room = loop == Act.Type ? V(.11f, -.1f, -.13f) : V(.08f, -.09f, -.08f);
+                r += room; l += V(-room.x, room.y, room.z);
+            }
+        }
         var keys = shot == Act.None ? null : Keys(shot);
         if (keys != null) {
             float t = Time.time - shotAt, end = keys[keys.Length - 1].t;

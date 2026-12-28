@@ -11,6 +11,10 @@ public partial class Player {
     readonly GameObject[] held = new GameObject[3], shown = new GameObject[3];
 
     HandAnim Hands => hands ? hands : hands = GetComponentInChildren<HandAnim>();
+    FrogVisual visual; FrogVisual Visual => visual ? visual : visual = GetComponent<FrogVisual>();
+    public bool ShowsBox => IsSpawned && carrying.Value && !laptopOut;
+    public bool ShowsItem => IsSpawned && !carrying.Value && (Held != Item.None || usingHand) && !laptopOut;
+    GameObject bodyItem; int bodyItemShown; bool usingHand;
     bool Fast => Game.I && (fastUntil.Value > Game.I.Now || (IsLocal && Time.time < boostUntil));
     void Gesture(Act a) => GestureClientRpc(a); // server only
     [ClientRpc] void GestureClientRpc(Act a) { if (Hands) Hands.Play(a); }
@@ -27,14 +31,15 @@ public partial class Player {
     // ---------- the box in your hands, and in other players' hands ----------
     void HideParcel() { foreach (var p in held) if (p) p.SetActive(false); }
     void ShowParcel() {
-        bool has = carrying.Value && !laptopOut;
+        bool has = ShowsBox && Visual.Ready;
         for (int i = 0; i < 3; i++) {
             bool on = has && parcel.Value == i;
             if (on && !held[i]) {
                 held[i] = Pv.Package(hand, new Vector3(-.24f, -.04f, 0), .3f, i);
                 held[i].transform.localRotation = Quaternion.Euler(-14, 0, 0) * Quaternion.Euler(0, 180, 0);
                 held[i].SetActive(false);
-                if (Hands) { var h = held[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = cam.transform; h.firstPerson = true; }
+                if (Visual.Stork) Visual.Stork.HoldBox(held[i]);
+                else if (Hands) { var h = held[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = cam.transform; h.firstPerson = true; }
             }
             if (!held[i]) continue;
             if (on && !held[i].activeSelf) {
@@ -51,12 +56,20 @@ public partial class Player {
             safeRing.transform.localPosition = Vector3.down * .9f;
         }
         for (int i = 0; i < 3; i++) {
-            bool on = IsSpawned && carrying.Value && !IsLocal && parcel.Value == i;
+            bool on = IsSpawned && carrying.Value && !IsLocal && parcel.Value == i && Visual.Ready;
             if (on && !shown[i]) {
                 shown[i] = Pv.Package(transform, new Vector3(0, -.05f, .55f), .62f, i);
-                if (Hands) { var h = shown[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = transform; }
+                if (Visual.Stork) Visual.Stork.HoldBox(shown[i]);
+                else if (Hands) { var h = shown[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = transform; }
             }
             if (shown[i]) shown[i].SetActive(on);
+        }
+        // the can or bag another stork is holding
+        int small = !IsLocal && ShowsItem && Held != Item.None && Visual.Ready && Visual.Stork ? item.Value : 0;
+        if (small != bodyItemShown) {
+            bodyItemShown = small;
+            if (bodyItem) Destroy(bodyItem);
+            if (small != 0) Visual.Stork.HoldItem(bodyItem = Model(Held.ToString(), transform, Vector3.zero, 1));
         }
         safeRing.SetActive(Safe && !IsLocal); // green ring: can't be stoned, tongued or pecked
     }

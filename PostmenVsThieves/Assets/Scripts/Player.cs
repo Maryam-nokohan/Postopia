@@ -104,10 +104,15 @@ public partial class Player : NetworkBehaviour {
     void ShowHands() {
         ShowParcel();
         sling.SetActive(!IsPostman && Held == Item.None);
+        if (!Visual.Ready) return;
+        if (Visual.Stork && heldItem) heldItem.SetActive(ShowsItem && !usingHand); // the box or the laptop needs both hands
         if (shownItem == item.Value) return;
         shownItem = item.Value;
         if (heldItem) Destroy(heldItem);
-        if (Held != Item.None && !(HasGadgetArms && FrogGadgets.Has(Held))) heldItem = Model(Held.ToString(), offHand, new Vector3(0, -.08f, 0), 1);
+        if (Held != Item.None && !(HasGadgetArms && FrogGadgets.Has(Held))) {
+            heldItem = Model(Held.ToString(), offHand, new Vector3(0, -.08f, 0), 1);
+            if (Visual.Stork) { Visual.Stork.HoldItem(heldItem); heldItem.SetActive(ShowsItem); }
+        }
     }
     void Move() {
         Look();
@@ -163,7 +168,7 @@ public partial class Player : NetworkBehaviour {
         Vector3 po = Game.Mark("PostOffice"), ga = Game.Mark("Garage");
         po.y = ga.y = 0;
         var cast = new[] {
-            frogs.Prop(po + new Vector3(-2, 0, 0), 90), frogs.Prop(ga + new Vector3(3, 0, 2), -90),
+            frogs.Prop(po + new Vector3(-2, 0, 0), 90, true), frogs.Prop(ga + new Vector3(3, 0, 2), -90),
             frogs.Prop(ga + new Vector3(3, 0, 0), -90), frogs.Prop(ga + new Vector3(3, 0, -2), -90) };
         var gift = Fx.Block(PrimitiveType.Cylinder, null, Vector3.zero, new Vector3(.4f, .4f, .4f), Brands.Tint(Item.None), Brands.Logo(Item.None));
         for (float t = 0; t < Game.Intro; t += Time.deltaTime) {

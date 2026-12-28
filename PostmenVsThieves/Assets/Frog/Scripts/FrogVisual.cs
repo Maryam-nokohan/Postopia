@@ -1,10 +1,12 @@
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
-// Sits on the Player prefab. You see frog hands; everyone else sees a whole frog.
+// Sits on the Player prefab. You see your own hands; everyone else sees a whole frog (thief) or stork (postman).
 public class FrogVisual : MonoBehaviour {
     public GameObject bodyPrefab, armsPrefab;
     public AnimationClip bodyIdle, bodyRun, bodyJump, armsIdle, armsRun, armsJump;
+    [Tooltip("Postmen. Built by Tools > Postopia > Build Stork Legacy Prefabs.")]
+    public GameObject storkBody, storkArms;
     [Tooltip("AI frogs that run near you, for testing alone. Set to 0 for real matches.")]
     public int demoFrogs = 0;
     public float eyeHeight = .55f;
@@ -12,6 +14,8 @@ public class FrogVisual : MonoBehaviour {
     const int ArmsLayer = 31;
     FrogAnim frog; CharacterController cc; Camera cam; Vector3 last; float speed, airTime;
     bool owner, ready;
+    public bool Ready => ready;
+    public StorkAnim Stork { get; private set; } // null on thieves
 
     IEnumerator Start() {
         var net = GetComponent<NetworkObject>();
@@ -23,11 +27,12 @@ public class FrogVisual : MonoBehaviour {
             Transform c;
             while (!(c = transform.Find("FPSCamera"))) yield return null;
             cam = c.GetComponent<Camera>();
-            SetupArms();
+            if (GetComponent<Player>().IsPostman && storkArms) SetupStorkArms(); else SetupArms();
             yield return new WaitForSeconds(.5f);
             
         } else {
-            frog = MakeBody(transform, new Vector3(0, -1, 0));
+            if (GetComponent<Player>().IsPostman && storkBody) Stork = MakeStork(transform, new Vector3(0, -1, 0), GetComponent<Player>());
+            else frog = MakeBody(transform, new Vector3(0, -1, 0));
             // team marker: blue = postman, red = thief
             var dot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(dot.GetComponent<Collider>());
@@ -55,6 +60,24 @@ public class FrogVisual : MonoBehaviour {
         return a;
     }
 
+    StorkAnim MakeStork(Transform parent, Vector3 pos, Player player) {
+        var go = Spawn(storkBody, parent, pos);
+        var a = go.AddComponent<StorkAnim>(); a.Setup(player, parent, false);
+        AddStorkHands(go, parent, false);
+        return a;
+    }
+    // laptop, tug of war, cheering: the same arm poses as the frog, on top of the stork's clips
+    static void AddStorkHands(GameObject go, Transform view, bool local) {
+        var h = go.AddComponent<HandAnim>(); h.clipHold = true; h.Setup(view, local);
+    }
+    void SetupStorkArms() {
+        var go = Spawn(storkArms, cam.transform, Vector3.zero);
+        foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.layer = ArmsLayer;
+        Stork = go.AddComponent<StorkAnim>(); Stork.Setup(GetComponent<Player>(), cam.transform, true);
+        AddStorkHands(go, cam.transform, true);
+        ArmsCamera();
+    }
+
     void SetupArms() {
         // the new arms and their clips live in Resources/Frog, so nothing has to be linked by hand
         var gadgetArms = Resources.Load<GameObject>("Frog/FrogArms");
@@ -71,6 +94,9 @@ public class FrogVisual : MonoBehaviour {
         } else frog.Setup(armsIdle, armsRun, armsJump);
         go.AddComponent<HandAnim>().Setup(cam.transform, true); // hold, catch, throw...
         foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.layer = ArmsLayer;
+        ArmsCamera();
+    }
+    void ArmsCamera() {
         // a second camera draws the hands on top, so they never poke into walls
         cam.cullingMask &= ~(1 << ArmsLayer);
         cam.nearClipPlane = .05f; cam.fieldOfView = 60;
@@ -98,9 +124,10 @@ public class FrogVisual : MonoBehaviour {
         }
     }
 
-    public GameObject Prop(Vector3 pos, float yaw) {
-        var o = new GameObject("IntroFrog"); o.transform.position = pos; o.transform.rotation = Quaternion.Euler(0, yaw, 0);
-        MakeBody(o.transform, Vector3.zero); return o;
+    public GameObject Prop(Vector3 pos, float yaw, bool postman = false) {
+        var o = new GameObject(postman ? "IntroStork" : "IntroFrog"); o.transform.position = pos; o.transform.rotation = Quaternion.Euler(0, yaw, 0);
+        if (postman && storkBody) MakeStork(o.transform, Vector3.zero, null); else MakeBody(o.transform, Vector3.zero);
+        return o;
     }
 
     void SpawnDemo(int i) {
@@ -121,6 +148,7 @@ public class FrogVisual : MonoBehaviour {
             : Physics.Raycast(transform.position, Vector3.down, 1.25f, ~0, QueryTriggerInteraction.Ignore);
         airTime = onGround ? 0 : airTime + Time.deltaTime;
         if (frog) frog.Set(speed, airTime < .12f);
+        if (Stork) Stork.Set(speed, airTime < .12f);
         if (owner && cam) {
             var me = GetComponent<Player>(); // empty hands hang lower, out of the way
             if (frog) {

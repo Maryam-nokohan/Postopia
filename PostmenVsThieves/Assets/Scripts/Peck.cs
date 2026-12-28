@@ -16,7 +16,7 @@ public partial class Player {
     bool lungeHit = true; double lungeReady;                   // server
     GameObject looseProp; LineRenderer looseBeam; int looseShown = -1;
 
-    float LungeAge => !Game.I || lungeStart.Value <= 0 ? 99 : (float)(Game.I.Now - lungeStart.Value);
+    public float LungeAge => !Game.I || lungeStart.Value <= 0 ? 99 : (float)(Game.I.Now - lungeStart.Value);
     public bool Lunging => LungeAge < LungeWindup + LungeDash;
     bool Stumbling => Game.I && stumbleUntil.Value > Game.I.Now;
 
