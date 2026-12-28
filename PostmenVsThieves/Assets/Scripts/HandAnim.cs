@@ -6,6 +6,7 @@ public class HandAnim : MonoBehaviour {
     Transform rUp, rLow, rEnd, lUp, lLow, lEnd, frame; bool firstPerson; FrogAnim mover;
     Act shot; float shotAt; Act loop; float loopUntil, loopWeight;
     public Transform RightHand => rEnd;
+    public Transform LeftHand => lEnd;
 
     public void Setup(Transform view, bool local) {
         frame = view; firstPerson = local; mover = GetComponent<FrogAnim>();
@@ -65,6 +66,19 @@ public class HandAnim : MonoBehaviour {
         Vector3 At(Vector3 p) => eye + frame.rotation * p * scale;
         Solve(rUp, rLow, rEnd, At(r), rUp.position + frame.rotation * V(.4f, -.5f, -.1f), w);
         Solve(lUp, lLow, lEnd, At(l), lUp.position + frame.rotation * V(-.4f, -.5f, -.1f), w);
+        if (loop == Act.Hold && loopWeight > 0) { Grip(rEnd, loopWeight); Grip(lEnd, loopWeight); }
+    }
+    // fingers point forward and thumbs up, so the palms face the box
+    void Grip(Transform hand, float w) {
+        Transform index = null, middle = null, ring = null;
+        foreach (Transform f in hand) {
+            if (f.name.EndsWith("Index1")) index = f; else if (f.name.EndsWith("Middle1")) middle = f; else if (f.name.EndsWith("Ring1")) ring = f;
+        }
+        if (!index || !middle || !ring) return;
+        var aim = Quaternion.FromToRotation(middle.position - hand.position, frame.forward);
+        hand.rotation = Quaternion.Slerp(Quaternion.identity, aim, w) * hand.rotation;
+        var across = Vector3.ProjectOnPlane(ring.position - index.position, frame.forward);
+        hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(across, -frame.up, frame.forward) * w, frame.forward) * hand.rotation;
     }
     static void Solve(Transform up, Transform low, Transform end, Vector3 target, Vector3 pole, float w) {
         target = Vector3.Lerp(end.position, target, w);

@@ -11,7 +11,7 @@ public partial class Player {
     public static string ParcelName(int p) => p == (int)Parcel.Chips ? "CRISP CHIPS" : p == (int)Parcel.Combo ? "MARE COMBO" : Brands.Drink;
     public static int DeliveryPoints(int p) => p == (int)Parcel.Combo ? 3 : 2;
     public static int DeliveryCredits(int p) => p == (int)Parcel.Chips ? 45 : p == (int)Parcel.Combo ? 60 : 30;
-    public static int StashPoints(int p) => p == (int)Parcel.Combo ? 4 : 3;
+    public static int StashPoints(int p) => p == (int)Parcel.Combo ? 5 : 4;
     float ParcelSpeed => !carrying.Value ? 1 : parcel.Value == (int)Parcel.Chips ? 1.08f : parcel.Value == (int)Parcel.Combo ? .88f : 1;
 
     public void PickUp() {

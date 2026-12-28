@@ -34,6 +34,7 @@ public partial class Player {
                 held[i] = Pv.Package(hand, new Vector3(-.24f, -.04f, 0), .3f, i);
                 held[i].transform.localRotation = Quaternion.Euler(-14, 0, 0) * Quaternion.Euler(0, 180, 0);
                 held[i].SetActive(false);
+                if (Hands) { var h = held[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = cam.transform; h.firstPerson = true; }
             }
             if (!held[i]) continue;
             if (on && !held[i].activeSelf) {
@@ -51,7 +52,10 @@ public partial class Player {
         }
         for (int i = 0; i < 3; i++) {
             bool on = IsSpawned && carrying.Value && !IsLocal && parcel.Value == i;
-            if (on && !shown[i]) shown[i] = Pv.Package(transform, new Vector3(0, -.05f, .55f), .62f, i);
+            if (on && !shown[i]) {
+                shown[i] = Pv.Package(transform, new Vector3(0, -.05f, .55f), .62f, i);
+                if (Hands) { var h = shown[i].AddComponent<HeldBox>(); h.hands = Hands; h.frame = transform; }
+            }
             if (shown[i]) shown[i].SetActive(on);
         }
         safeRing.SetActive(Safe && !IsLocal); // green ring: can't be stoned, tongued or pecked
@@ -69,14 +73,11 @@ public partial class Player {
     }
     [ClientRpc] void TongueMissClientRpc(Vector3 dir) => StartCoroutine(TongueMiss(dir.normalized));
     IEnumerator TongueMiss(Vector3 dir) {
-        var line = new GameObject("TongueMiss").AddComponent<LineRenderer>();
-        line.sharedMaterial = new Material(Shader.Find("Sprites/Default")); line.positionCount = 12; line.numCapVertices = 6;
-        line.startWidth = IsLocal ? .05f : .1f; line.endWidth = line.startWidth * 2;
-        line.startColor = new Color(.85f, .2f, .4f); line.endColor = new Color(1, .45f, .6f);
+        var line = TongueFx.Make();
         for (float t = 0; t < .35f; t += Time.deltaTime) {
-            var a = IsLocal && cam ? cam.transform.TransformPoint(0, -.22f, .35f) : transform.position + Vector3.up * .55f;
-            float reach = Mathf.Sin(t / .35f * Mathf.PI) * 6;
-            for (int i = 0; i < 12; i++) line.SetPosition(i, a + dir * reach * i / 11 + Vector3.up * Mathf.Sin(i * .8f + Time.time * 30) * .05f);
+            bool mine = IsLocal && cam;
+            var a = mine ? cam.transform.TransformPoint(0, -.22f, .35f) : transform.position + Vector3.up * .55f;
+            line.Show(mine ? null : GetComponent<FrogMouth>(), mine ? a : (Vector3?)null, a + dir * 6, Mathf.Sin(t / .35f * Mathf.PI), .2f, mine ? .035f : .07f);
             yield return null;
         }
         Destroy(line.gameObject);
@@ -164,15 +165,9 @@ public partial class Player {
     static void Edge(float W, float H, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(new Rect(0, 0, W, H), Vignette); GUI.color = old; }
     void FxHud(float W, float H) {
         var g = Game.I; float s = Screen.height / 1080f, mid = W / 2;
+        if (g.running.Value) SpeedLines(W, H);
         if (Fast && g.running.Value) {
             Edge(W, H, new Color(.15f, .5f, 1, .8f));
-            var keep = GUI.matrix;
-            for (int i = 0; i < 44; i++) {
-                float k = Mathf.Repeat(Time.time * 2.6f + i * .618f, 1);
-                GUIUtility.RotateAroundPivot(i * 360f / 44 + (i % 3) * 3, new Vector2(mid, H / 2) * s);
-                Fill(new Rect(mid + 330 + k * 620, H / 2, 70 + k * 190, 2 + i % 3), new Color(.8f, .93f, 1, .55f * (1 - k * .4f)));
-                GUI.matrix = keep;
-            }
             float left = (float)System.Math.Max(0, fastUntil.Value - g.Now);
             if (left > 0) {
                 Card(new Rect(mid - 170, H - 250, 340, 42), $"\u00bb\u00bb SPEED x1.5   {left:0.0} s", new Color(.2f, .7f, 1), 24);

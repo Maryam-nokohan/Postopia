@@ -49,7 +49,10 @@ public class FrogVisual : MonoBehaviour {
 
     FrogAnim MakeBody(Transform parent, Vector3 pos) {
         var a = Spawn(bodyPrefab, parent, pos).AddComponent<FrogAnim>();
-        a.Setup(bodyIdle, bodyRun, bodyJump); FrogGadgets.Paint(a.gameObject); return a;
+        a.Setup(bodyIdle, bodyRun, bodyJump); FrogGadgets.Paint(a.gameObject);
+        a.gameObject.AddComponent<HandAnim>().Setup(parent, false);
+        parent.gameObject.AddComponent<FrogMouth>().Setup(a.transform);
+        return a;
     }
 
     void SetupArms() {
@@ -63,8 +66,10 @@ public class FrogVisual : MonoBehaviour {
         if (ready) {
             frog.Setup(Find("FP_Idle"), Find("FP_Run"), Find("FP_Jump"));
             FrogGadgets.Paint(go);
+            CanInHand(go);
             go.AddComponent<FrogGadgets>().Setup(GetComponent<Player>(), clips, cam.transform.Find("RightHand"), cam.transform.Find("LeftHand"));
         } else frog.Setup(armsIdle, armsRun, armsJump);
+        go.AddComponent<HandAnim>().Setup(cam.transform, true); // hold, catch, throw...
         foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.layer = ArmsLayer;
         // a second camera draws the hands on top, so they never poke into walls
         cam.cullingMask &= ~(1 << ArmsLayer);
@@ -75,6 +80,22 @@ public class FrogVisual : MonoBehaviour {
         over.depth = cam.depth + 1; over.fieldOfView = 60; over.nearClipPlane = .02f; over.farClipPlane = 5;
         var map = GameObject.Find("MapCamera");
         if (map) map.GetComponent<Camera>().cullingMask &= ~(1 << ArmsLayer);
+    }
+
+    // the bottle in the gadget animations becomes the same can as in the package
+    static void CanInHand(GameObject arms) {
+        foreach (var t in arms.GetComponentsInChildren<Transform>(true)) {
+            var f = t.name == "Item_Bottle" ? t.GetComponent<MeshFilter>() : null;
+            if (!f || !f.sharedMesh) continue;
+            var b = f.sharedMesh.bounds;
+            int up = b.size.x > b.size.y && b.size.x > b.size.z ? 0 : b.size.y > b.size.z ? 1 : 2;
+            var axis = Vector3.zero; axis[up] = 1;
+            float height = t.TransformVector(axis * b.size[up]).magnitude;
+            var can = Pv.Make("CanFake", null, Vector3.zero, height);
+            can.transform.SetPositionAndRotation(t.TransformPoint(b.center), Quaternion.FromToRotation(Vector3.up, t.TransformDirection(axis)));
+            t.GetComponent<Renderer>().forceRenderingOff = true;
+            can.transform.SetParent(t, true);
+        }
     }
 
     public GameObject Prop(Vector3 pos, float yaw) {

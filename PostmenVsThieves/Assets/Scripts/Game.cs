@@ -10,7 +10,8 @@ public class Game : NetworkBehaviour {
     public const float Intro = 7;
     public NetworkVariable<int> postScore = new(), thiefScore = new(), target = new(1);
     public NetworkVariable<bool> smallMap = new(), running = new(), portalOn = new(), portalWarn = new();
-    public NetworkVariable<double> endTime = new(), jamUntil = new();
+    public NetworkVariable<double> endTime = new(), jamUntil = new(), phoneReady = new();
+    public NetworkVariable<int> deliveries = new(); // this match: unlocks the thieves' phone
     public NetworkVariable<Vector3> portalPos = new();
     GameObject portal;
     public double Now => NetworkManager.ServerTime.Time;
@@ -22,6 +23,7 @@ public class Game : NetworkBehaviour {
     }
     public override void OnNetworkSpawn() {
         I = this;
+        Shop.Build();
         if (IsServer) { smallMap.Value = GameMode.SmallMap; target.Value = Arena.NextDelivery(); }
         portal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Destroy(portal.GetComponent<Collider>());
@@ -30,7 +32,7 @@ public class Game : NetworkBehaviour {
     }
     public override void OnNetworkDespawn() { Arena.Apply(false); Destroy(portal); I = null; }
     public void StartMatch() {
-        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; target.Value = Arena.NextDelivery();
+        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; phoneReady.Value = 0; deliveries.Value = 0; target.Value = Arena.NextDelivery();
         endTime.Value = Now + matchSeconds + Intro; running.Value = true;
         foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.ResetTheft(); p.RespawnClientRpc(); }
     }
@@ -46,7 +48,7 @@ public class Game : NetworkBehaviour {
                 else if (p.carrying.Value && Near(pos, "Delivery_" + target.Value, 2.5f)) {
                     int what = p.parcel.Value, bonus = Mathf.Min(p.streak.Value, 1) + (p.relayed.Value ? 1 : 0);
                     int points = (Mathf.Max(1, Player.DeliveryPoints(what) - (what == (int)Parcel.Chips ? 0 : p.sips.Value)) + bonus) * (Rush ? 2 : 1);
-                    p.carrying.Value = false; p.streak.Value++; p.credits.Value += Player.DeliveryCredits(what);
+                    p.carrying.Value = false; p.streak.Value++; deliveries.Value++; p.credits.Value += Player.DeliveryCredits(what);
                     Explain(p, $"DELIVERED! +{points} points{(bonus > 0 ? " with bonus" : "")}. Streak x{p.streak.Value}");
                     postScore.Value += points; target.Value = Arena.NextDelivery();
                 }

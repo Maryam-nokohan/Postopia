@@ -62,7 +62,7 @@ public partial class Player : NetworkBehaviour {
     void Teleport(Vector3 p) { cc.enabled = false; transform.position = p + Vector3.up * 1.2f; cc.enabled = true; vy = 0; }
     [ClientRpc] public void RespawnClientRpc() {
         if (!IsOwner) return;
-        stoneReady = boostUntil = 0; pending = null; brandUses = 0;
+        stoneReady = boostUntil = laptopReady = 0; pending = null; brandUses = 0;
         Teleport(Spawn);
     }
     public void Say(string s) { msg = s; msgUntil = Time.time + 3; }
@@ -77,6 +77,7 @@ public partial class Player : NetworkBehaviour {
         Posse();
         TongueVisual();
         LooseVisual();
+        BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
         ReadInput();
@@ -97,7 +98,7 @@ public partial class Player : NetworkBehaviour {
         if (passPressed && carrying.Value) PassServerRpc(aimDir);
         if (usePressed) {
             if (Held != Item.None) { brandUses++; Say($"{Brands.Name(Held)}: {Brands.Hint(Held)}"); UseItemServerRpc(aimDir); }
-            else if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 5; StoneServerRpc(aimFrom, aimDir); }
+            else if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 3.5f; StoneServerRpc(aimFrom, aimDir); }
         }
     }
     void ShowHands() {

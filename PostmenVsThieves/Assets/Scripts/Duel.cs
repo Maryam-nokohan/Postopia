@@ -4,11 +4,11 @@ using UnityEngine;
 // The carrier punches the tongue (timing bar) before it reels the package in. All state lives on the victim.
 public partial class Player {
     // ---------- tuning ----------
-    const float TongueRange = 9, TongueAim = 30;   // metres, degrees
-    const float ReelTime = 4.5f, ReelTap = .025f;  // seconds to steal; extra reel per E tap
+    const float TongueRange = 11, TongueAim = 30;   // metres, degrees
+    const float ReelTime = 3.8f, ReelTap = .022f;  // seconds to steal; extra reel per E tap
     const int PunchesNeeded = 3;
-    const float PunchZone = .15f, PunchSpeed = 1.3f;
-    const float EscapeSafe = 15, ThiefHeadStart = 5, DizzyImmunity = 6;
+    const float PunchZone = .11f, PunchSpeed = 1.45f, MissSlip = .08f;
+    const float EscapeSafe = 8, ThiefHeadStart = 7, DizzyImmunity = 6;
 
     public NetworkVariable<long> tonguedBy = new(-1), licking = new(-1);
     public NetworkVariable<float> reel = new();
@@ -16,7 +16,7 @@ public partial class Player {
     public NetworkVariable<double> tongueStart = new(), safeUntilTime = new(); // safe: no stone, tongue or peck
 
     double noStunUntil, tongueReady, lastTap, lastPunch;   // server
-    float punchLock, punchAnim, botNext; bool tongueView; LineRenderer tongue; Transform fist;
+    float punchLock, punchAnim, botNext; bool tongueView; TongueFx tongue; Transform fist;
 
     public bool Safe => Game.I && safeUntilTime.Value > Game.I.Now;
     bool InTongueFight => tonguedBy.Value >= 0 || licking.Value >= 0;
@@ -91,8 +91,10 @@ public partial class Player {
     // the client judges its own timing, so lag never turns a good punch into a miss
     [ServerRpc] void PunchServerRpc(bool hit) => Punch(hit);
     void Punch(bool hit) {
-        if (tonguedBy.Value < 0 || !hit || Game.I.Now - lastPunch < .35) return;
-        lastPunch = Game.I.Now; punches.Value++;
+        if (tonguedBy.Value < 0 || Game.I.Now - lastPunch < .35) return;
+        lastPunch = Game.I.Now;
+        if (hit) punches.Value++;
+        else reel.Value = Mathf.Clamp01(reel.Value + MissSlip); // mashing now costs you
     }
     public void ResetTheft() {
         tonguedBy.Value = licking.Value = -1; safeUntilTime.Value = 0; streak.Value = 0;
@@ -107,30 +109,20 @@ public partial class Player {
         cc.Move(Vector3.up * vy * Time.deltaTime);
         if (Time.time < botNext) return;
         if (licking.Value >= 0) { botNext = Time.time + .4f; Tap(); }
-        else { botNext = Time.time + Random.Range(.7f, 1.1f); Punch(Random.value < .75f); }
+        else { botNext = Time.time + Random.Range(.7f, 1.1f); Punch(Random.value < .6f); }
     }
 
     // ---------- everyone sees the tongue ----------
     void TongueVisual() {
         var thief = ById(tonguedBy.Value);
-        if (!thief) { if (tongue) tongue.enabled = false; return; }
-        if (!tongue) {
-            tongue = new GameObject("Tongue").AddComponent<LineRenderer>();
-            tongue.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
-            tongue.positionCount = 12; tongue.numCapVertices = 6;
-            tongue.startColor = new Color(.85f, .2f, .4f); tongue.endColor = new Color(1, .45f, .6f);
-        }
-        tongue.enabled = true;
+        if (!thief) { if (tongue) tongue.gameObject.SetActive(false); return; }
+        if (!tongue) tongue = TongueFx.Make();
         // in your own view the ends sit in front of your camera
-        var a = thief.IsLocal && thief.cam ? thief.cam.transform.TransformPoint(0, -.22f, .35f) : thief.transform.position + Vector3.up * .55f;
+        bool mine = thief.IsLocal && thief.cam;
+        Vector3? a = mine ? thief.cam.transform.TransformPoint(0, -.22f, .35f) : null;
         var b = IsLocal && cam ? cam.transform.TransformPoint(0, -.13f, .75f) : transform.position + transform.forward * .55f + Vector3.up * .25f;
         float shot = Mathf.Clamp01((float)(Game.I.Now - tongueStart.Value) / .18f);
-        for (int i = 0; i < 12; i++) {
-            float k = i / 11f * shot;
-            tongue.SetPosition(i, Vector3.Lerp(a, b, k) + Vector3.down * Mathf.Sin(k * Mathf.PI) * .18f * reel.Value
-                + Vector3.right * Mathf.Sin(Time.time * 25 + i) * .015f);
-        }
-        tongue.startWidth = IsLocal || thief.IsLocal ? .06f : .12f; tongue.endWidth = tongue.startWidth * 1.6f;
+        tongue.Show(mine ? null : thief.GetComponent<FrogMouth>(), a, b, shot, .25f * reel.Value, mine || IsLocal ? .04f : .085f);
     }
 
     // ---------- owner ----------

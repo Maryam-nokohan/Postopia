@@ -4,8 +4,8 @@ using UnityEngine;
 // A hit pops the package into the air and ANYONE can grab it.
 public partial class Player {
     // ---------- tuning ----------
-    const float LungeWindup = .3f, LungeDash = .35f, LungeSpeed = 32, LungeCooldown = 2.5f;
-    const float PeckRadius = 2.1f, PeckHeight = 1.4f;          // jumping over the beak dodges it
+    const float LungeWindup = .3f, LungeDash = .35f, LungeSpeed = 32, LungeCooldown = 4;
+    const float PeckRadius = 1.7f, PeckHeight = 1.4f;          // jumping over the beak dodges it
     const float PopFlight = .9f, PopDistance = 5, LooseLife = 10, DropperLock = 1.5f, GrabRadius = 1.9f;
 
     public NetworkVariable<double> lungeStart = new(), looseTime = new(), stumbleUntil = new();

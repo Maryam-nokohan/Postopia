@@ -6,6 +6,9 @@ using UnityEngine;
 public partial class Player {
     public const int StartCredits = 30;
     const float OpenTime = 2, HackTime = 4;
+    // ---------- balance ----------
+    const int LaptopStreak = 3, PhoneUnlock = 3;            // deliveries in a row / by the whole team
+    const float LaptopCooldown = 60, PhoneCooldown = 75;    // seconds
     int plays; float laptopTime, laptopReady; Transform laptop, lid; bool laptopOut;
     public NetworkVariable<int> credits = new(StartCredits);
     public NetworkVariable<bool> shoes = new();
@@ -16,6 +19,8 @@ public partial class Player {
     static readonly Dictionary<int, GameObject> fakeProps = new();   // every player
 
     bool Jammed => IsPostman && Game.I && Game.I.jamUntil.Value > Game.I.Now;
+    bool TraceReady => streak.Value >= LaptopStreak && Time.time >= laptopReady;
+    static bool PhoneReady => Game.I.deliveries.Value >= PhoneUnlock && Game.I.Now >= Game.I.phoneReady.Value;
     bool Tracking => IsPostman && Game.I && trackUntil.Value > Game.I.Now;
     public bool Shielded => Game.I && shieldUntil.Value > Game.I.Now;
 
@@ -24,6 +29,7 @@ public partial class Player {
         if (!prefab) return Fx.Block(PrimitiveType.Cube, parent, pos, Vector3.one * .1f * scale, Color.white, null);
         var o = Instantiate(prefab, parent, false);
         o.transform.localPosition = pos; o.transform.localScale *= scale; o.transform.localRotation = Quaternion.Euler(0, 180, 0);
+        Pv.Swap(o, id); // same cans and bags as in the package
         return o;
     }
 
@@ -48,6 +54,7 @@ public partial class Player {
         if (credits.Value < s.Price) { TellClientRpc($"You need {s.Price} credits."); return; }
         var pool = IsPostman ? new List<Item> { Item.BubbleGum, Item.EnergyDrink }
                              : new List<Item> { Item.Chips, Item.StickyGum, Item.FakeMare, Item.Phone };
+        if (!IsPostman && !PhoneReady) pool.Remove(Item.Phone);
         var won = pool[Random.Range(0, pool.Count)];
         // shoes: a coin flip on your first try, certain on your second
         if (!shoes.Value && (plays > 0 || Random.value < .5f)) won = Item.Shoes;
@@ -73,7 +80,7 @@ public partial class Player {
 
     // ---------- the postman's laptop: hold Q ----------
     void LaptopUpdate() {
-        bool hold = IsPostman && Game.I.running.Value && !intro && Time.time >= laptopReady && Input.GetKey(KeyCode.Q);
+        bool hold = IsPostman && Game.I.running.Value && !intro && (Jammed || TraceReady) && Input.GetKey(KeyCode.Q);
         laptopTime = hold ? laptopTime + Time.deltaTime : 0;
         laptopOut = hold;
         if (!laptop) {
@@ -87,16 +94,17 @@ public partial class Player {
         lid.localRotation = Quaternion.Euler(110 * Mathf.SmoothStep(0, 1, laptopTime / OpenTime), 0, 0);
         if (hold) usePressed = false; // both hands are busy
         if (laptopTime >= OpenTime + HackTime) {
-            laptopTime = 0; laptopReady = Time.time + 12;
+            laptopTime = 0; if (!Jammed) laptopReady = Time.time + LaptopCooldown;
             HackDoneServerRpc();
         }
     }
     [ServerRpc] void HackDoneServerRpc() {
         var g = Game.I;
         if (!IsPostman || !g.running.Value) return;
-        bool jammed = g.jamUntil.Value > g.Now;
-        g.jamUntil.Value = 0; trackUntil.Value = g.Now + 8;
-        TellClientRpc(jammed ? "UN-HACKED! Signal restored. Tracing the thieves..." : "Trace complete: thieves are on your map.");
+        if (g.jamUntil.Value > g.Now) { g.jamUntil.Value = 0; TellClientRpc("UN-HACKED! Signal restored."); return; }
+        if (streak.Value < LaptopStreak) return;
+        trackUntil.Value = g.Now + 8;
+        TellClientRpc("Trace complete: thieves are on your map.");
     }
     void LaptopHud(float mid, float H) {
         if (!IsPostman) return;
@@ -107,7 +115,8 @@ public partial class Player {
             Card(r, opening ? "Opening laptop..." : Jammed ? "Un-hacking..." : "Tracing thieves...", Color.cyan, 22);
             Fill(new Rect(r.x, r.yMax + 4, r.width * Mathf.Clamp01(k), 10), Color.cyan);
         } else
-            Card(new Rect(18, H - 230, 250, 60), Time.time < laptopReady ? $"Laptop recharging {laptopReady - Time.time:0}" : "HOLD Q: laptop", Color.cyan, 20);
+            Card(new Rect(18, H - 230, 250, 60), Jammed ? "HOLD Q: un-hack" : streak.Value < LaptopStreak ? $"Trace locked: streak {streak.Value}/{LaptopStreak}"
+                : Time.time < laptopReady ? $"Laptop recharging {laptopReady - Time.time:0}" : "HOLD Q: trace thieves", Color.cyan, 18);
     }
 
     // ---------- using a gadget ----------
@@ -118,6 +127,10 @@ public partial class Player {
     [ServerRpc] void UseItemServerRpc(Vector3 aim) {
         var used = Held;
         if (used == Item.None || usingItem || !Game.I.running.Value) return;
+        if (used == Item.Phone) {
+            if (!PhoneReady) { TellClientRpc(Game.I.deliveries.Value < PhoneUnlock ? $"Phone locked until the postmen make {PhoneUnlock} deliveries." : "The network is still recharging."); return; }
+            Game.I.phoneReady.Value = Game.I.Now + PhoneCooldown; // shared by all thieves
+        }
         item.Value = 0;
         StartCoroutine(Use(used, Vector3.ProjectOnPlane(aim, Vector3.up).normalized));
     }
@@ -237,6 +250,11 @@ public partial class Player {
         var s = ClawStation.Nearest(transform.position);
         if (MyMachine(s)) prompt = s.Busy ? "Wait..." : s.Ready && s.buyer == NetworkObjectId ? "E: take your gadget" : $"E: {(s.thieves ? "buy a gadget" : "play the claw")} ({s.Price} credits)";
         LaptopHud(mid, H);
+        if (!IsPostman) {
+            var game = Game.I; double wait = game.phoneReady.Value - game.Now;
+            Card(new Rect(18, H - 230, 250, 60), game.deliveries.Value < PhoneUnlock ? $"Phone locked: {game.deliveries.Value}/{PhoneUnlock}"
+                : wait > 0 ? $"Phone network {wait:0} s" : "Phone in the shop!", Brands.Tint(Item.Phone), 18);
+        }
         if (IsPostman && LookedAtBottle() != 0) prompt = examine > 0 ? $"Inspecting... {examine / 1.5f * 100:0}%" : "Hold F: inspect the bottle";
         if (prompt != null) Card(new Rect(mid - 230, H / 2 + 40, 460, 48), prompt, Color.white, 22);
         if (shoes.Value) Card(new Rect(mid + 225, H - 90, 320, 60), "MAGNETIC SHOES\nwalk into a wall to climb", Brands.Tint(Item.Shoes), 17);
