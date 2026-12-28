@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 // The town is a small loop: leave one side and you come back on the other. Downtown keeps its full size.
 // Nothing saved is changed: the outer ring is switched off when the game starts.
 public class Globe : MonoBehaviour {
@@ -8,8 +9,10 @@ public class Globe : MonoBehaviour {
     public static bool On;
     Material ground;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Boot() {
+    // sceneLoaded, not AfterSceneLoad: that one runs only for the first scene, which is the main menu
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Hook() { SceneManager.sceneLoaded -= Boot; SceneManager.sceneLoaded += Boot; }
+    static void Boot(Scene scene, LoadSceneMode mode) {
         var city = GameObject.Find("City");
         On = city;
         if (!city) return;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.Rendering;
 // Starts by itself on Play. Nothing in the scene or the saved assets is changed.
 // 1) merges the city into big chunks, 2) makes people solid, 3) culls lamps, 4) adds atmosphere.
@@ -15,8 +16,10 @@ public class CityBoost : MonoBehaviour {
     Transform air; ParticleSystem dust, leaves, embers, fireworks;
     Material softMat, leafMat; Vector3 probeAt = Vector3.one * 99999; float nextCheck, nextFirework = 5;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Boot() { if (GameObject.Find("City")) new GameObject("CityBoost").AddComponent<CityBoost>(); }
+    // sceneLoaded, not AfterSceneLoad: that one runs only for the first scene, which is the main menu
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Hook() { SceneManager.sceneLoaded -= Boot; SceneManager.sceneLoaded += Boot; }
+    static void Boot(Scene scene, LoadSceneMode mode) { if (GameObject.Find("City")) new GameObject("CityBoost").AddComponent<CityBoost>(); }
 
     void Start() {
         var city = GameObject.Find("City").transform;

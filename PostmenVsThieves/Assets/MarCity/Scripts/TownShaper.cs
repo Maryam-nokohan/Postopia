@@ -1,10 +1,13 @@
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 // Runs on Play: "MAR" signs become "MARE". The map itself is the original one.
 public static class TownShaper {
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Boot() {
+    // sceneLoaded, not AfterSceneLoad: that one runs only for the first scene, which is the main menu
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Hook() { SceneManager.sceneLoaded -= Boot; SceneManager.sceneLoaded += Boot; }
+    static void Boot(Scene scene, LoadSceneMode mode) {
         var city = GameObject.Find("City");
         if (!city) return;
         Rename(city.transform);
