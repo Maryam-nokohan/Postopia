@@ -26,7 +26,7 @@ public static class SceneBuilder {
         Camera.main.transform.position = new Vector3(0, 45, -55);
         Camera.main.transform.rotation = Quaternion.Euler(40, 0, 0);
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Game.unity");
-        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Game.unity", true) };
+        EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Postopia/MainMenu.unity", true), new EditorBuildSettingsScene("Assets/Scenes/Game.unity", true) };
         PlayerSettings.runInBackground = true;
         AssetDatabase.SaveAssets();
     }
