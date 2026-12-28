@@ -12,7 +12,11 @@ namespace Postopia
         public string gameScene;
         public static bool IsThief => PlayerPrefs.GetInt("Postopia.Thief") == 1;
         public static bool WideZone => PlayerPrefs.GetInt("Postopia.Wide") == 1;
-        enum Page { Home, Crew, Loadout, Settings, Run, Score, Missing, Play, Solo, Multi, Join }
+        public static string PlayerName
+        {
+            get { string n=PlayerPrefs.GetString("Postopia.Name").Trim(); return n.Length>0 ? n : "PLAYER"; }
+        }
+        enum Page { Home, Crew, Loadout, Settings, Run, Score, Missing, Play, Solo, Multi, Join, Name }
         Page page;
         const int W = 1672, H = 941;
         readonly Rect[] rows = {
@@ -32,10 +36,11 @@ namespace Postopia
         static readonly Color Ink = new Color32(17,16,24,255),
             Paper = new Color32(255,244,226,255), Tape = new Color32(249,248,10,255),
             Blue = new Color32(21,84,206,255), Pink = new Color32(243,36,99,255);
+        static readonly Color32 Badge = new Color32(10,10,10,255);
         Color Team => IsThief ? Pink : Blue;
-        int Count => page == Page.Home || page == Page.Solo || page == Page.Multi ? 4 :
+        int Count => page == Page.Home || page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
                      page == Page.Run || page == Page.Score || page == Page.Join ? 2 :
-                     page == Page.Missing ? 1 : 3;
+                     page == Page.Missing || page == Page.Name ? 1 : 3;
         float Scale => Mathf.Min(Screen.width/(float)W, Screen.height/(float)H);
         Vector2 Origin => new Vector2((Screen.width-W*Scale)/2,(Screen.height-H*Scale)/2);
         float Clock => Time.unscaledTime;
@@ -100,6 +105,11 @@ namespace Postopia
                 t.Apply(false,true);
                 strips[n]=t;
             }
+            // Blank the name painted on the badge: the player's own name is drawn there.
+            for(int px=1484;px<=1640;px++)
+            for(int py=(int)(51-(px-1490)*.15f);py<=(int)(120-(px-1490)*.165f);py++)
+                original[(H-1-py)*W+px]=Badge;
+            poster.SetPixels32(original);
             poster.Apply(false,true);
         }
 
@@ -129,7 +139,7 @@ namespace Postopia
         void Back()
         {
             GameMode.Notice=null;
-            Show(page==Page.Solo||page==Page.Multi ? Page.Play : page==Page.Join ? Page.Multi : Page.Home);
+            Show(page==Page.Solo||page==Page.Multi ? Page.Play : page==Page.Join ? Page.Multi : page==Page.Name ? Page.Settings : Page.Home);
         }
         void Enter(Launch launch)
         {
@@ -163,7 +173,8 @@ namespace Postopia
                 case Page.Loadout: Save("Wide",focus==1); break;
                 case Page.Settings:
                     if(focus==0) Save("Mute",quiet=!quiet);
-                    else Save("Still",still=!still);
+                    else if(focus==1) Save("Still",still=!still);
+                    else Show(Page.Name);
                     break;
                 case Page.Play: Show(focus==0 ? Page.Solo : Page.Multi); break;
                 case Page.Solo:
@@ -196,13 +207,24 @@ namespace Postopia
         Rect ButtonRect(int i) => page==Page.Home ? rows[i] :
             Count==4 ? new Rect(537,392+98*i,598,80) : new Rect(537,472+104*i,598,83);
 
+        static string Typed(string text,Event e)
+        {
+            if((e.command||e.control) && e.keyCode==KeyCode.V) return text+GUIUtility.systemCopyBuffer;
+            if(e.keyCode==KeyCode.Backspace) return text.Length>0 ? text.Substring(0,text.Length-1) : text;
+            return e.command||e.control ? text : text+e.character;
+        }
+        void TypeName(Event e)
+        {
+            var clean=new System.Text.StringBuilder();
+            foreach(char c in Typed(PlayerPrefs.GetString("Postopia.Name"),e))
+                if(clean.Length<12 && (char.IsLetterOrDigit(c) || c==' ' || c=='-' || c=='_')) clean.Append(char.ToUpperInvariant(c));
+            PlayerPrefs.SetString("Postopia.Name",clean.ToString());
+            PlayerPrefs.Save();
+        }
         // the host address is typed straight into the Join page
         void TypeAddress(Event e)
         {
-            string ip=GameMode.HostIp;
-            if((e.command||e.control) && e.keyCode==KeyCode.V) ip+=GUIUtility.systemCopyBuffer;
-            else if(e.keyCode==KeyCode.Backspace) ip=ip.Length>0 ? ip.Substring(0,ip.Length-1) : ip;
-            else if(!e.command && !e.control) ip+=e.character;
+            string ip=Typed(GameMode.HostIp,e);
             var clean=new System.Text.StringBuilder();
             foreach(char c in ip)
                 if(clean.Length<45 && (c<128 && char.IsLetterOrDigit(c) || c=='.' || c==':' || c=='-')) clean.Append(c);
@@ -233,14 +255,16 @@ namespace Postopia
             back=Input.GetKeyDown(KeyCode.Escape);
 #endif
             if(back) { Back(); return; }
-            if(page==Page.Join) // letters belong to the address here
+            if(page==Page.Join || page==Page.Name) // letters and space are text here
             {
 #if ENABLE_INPUT_SYSTEM
                 up=k!=null && k.upArrowKey.wasPressedThisFrame;
                 down=k!=null && k.downArrowKey.wasPressedThisFrame;
+                ok=k!=null && (k.enterKey.wasPressedThisFrame || k.numpadEnterKey.wasPressedThisFrame);
 #elif ENABLE_LEGACY_INPUT_MANAGER
                 up=Input.GetKeyDown(KeyCode.UpArrow);
                 down=Input.GetKeyDown(KeyCode.DownArrow);
+                ok=Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter);
 #endif
             }
             int old=focus;
@@ -293,7 +317,8 @@ namespace Postopia
                 case Page.Settings:
                     title="SETTINGS"; note="Menu preferences save automatically.";
                     a="MENU SOUND    "+(quiet?"OFF":"ON");
-                    b="MENU MOTION    "+(still?"OFF":"ON"); break;
+                    b="MENU MOTION    "+(still?"OFF":"ON");
+                    c="NAME    "+PlayerName; break;
                 case Page.Play:
                     title="START GAME";
                     note=string.IsNullOrEmpty(GameMode.Notice) ? "F10 during a match brings you back here." : GameMode.Notice;
@@ -304,6 +329,11 @@ namespace Postopia
                 case Page.Multi:
                     title="MULTIPLAYER"; note="Teams are set by join order. The host picks the map.";
                     a="HOST"; b="JOIN"; c=map; break;
+                case Page.Name:
+                    title="YOUR NAME"; note="Type a name, up to 12 characters.";
+                    Box(new Rect(537,380,598,66),Ink);
+                    Box(new Rect(541,384,590,58),Color.white);
+                    Label(new Rect(541,384,590,58),PlayerPrefs.GetString("Postopia.Name")+(Clock%1<.5f?"|":" "),32,Ink); break;
                 case Page.Join:
                     title="JOIN"; note="Type or paste the host's IP address.";
                     a="CONNECT";
@@ -340,9 +370,24 @@ namespace Postopia
                 if(i==selected) Box(new Rect(r.x+15,r.y+16,10,51),Team);
             }
         }
+        // the player's name on the badge, tilted like the painted strip
+        void DrawName(float sway)
+        {
+            const float width=146;
+            style.fontStyle=FontStyle.BoldAndItalic;
+            style.fontSize=50;
+            float wide=style.CalcSize(new GUIContent(PlayerName)).x;
+            int size=wide>width ? Mathf.FloorToInt(50*width/wide) : 50;
+            Matrix4x4 flat=GUI.matrix;
+            GUI.matrix=flat*Matrix4x4.TRS(new Vector3(1563+sway,75,0),Quaternion.Euler(0,0,-9),Vector3.one);
+            Label(new Rect(-100,-40,200,80),PlayerName,size,page==Page.Home ? Paper : Color.Lerp(Paper,Ink,.64f));
+            GUI.matrix=flat;
+            style.fontStyle=FontStyle.Bold;
+        }
         void OnGUI()
         {
             if(page==Page.Join && Event.current.type==EventType.KeyDown) { TypeAddress(Event.current); return; }
+            if(page==Page.Name && Event.current.type==EventType.KeyDown) { TypeName(Event.current); return; }
             if(Event.current.type!=EventType.Repaint || Scale<=0) return;
             if(style==null) style=new GUIStyle(GUI.skin.label) {
                 alignment=TextAnchor.MiddleCenter,fontStyle=FontStyle.Bold,wordWrap=false };
@@ -355,6 +400,7 @@ namespace Postopia
                 GUI.DrawTexture(new Rect(-5+pull*5+625*(W+10f)/W,448,393*(W+10f)/W,398),strips[focus]);
             if(page!=Page.Home) Panel();
             GUI.EndGroup();
+            DrawName(pull*5);
             GUI.matrix=previous;
         }
     }
