@@ -52,8 +52,8 @@ public class ClawStation : MonoBehaviour {
             var shelf = new Vector3(Random.Range(-.3f, .3f), .55f + .31f * Random.Range(1, 5), 0);
             var edge = new Vector3(shelf.x, shelf.y, -.2f);
             var tray = new Vector3(0, .2f, -.34f);
-            for (float t = 0; t < 1; t += Time.deltaTime * 1.5f) { waiting.transform.localPosition = Vector3.Lerp(shelf, edge, t); yield return null; }
-            for (float t = 0; t < 1; t += Time.deltaTime * 1.7f) {
+            for (float t = 0; t < 1; t += Time.deltaTime * 3f) { waiting.transform.localPosition = Vector3.Lerp(shelf, edge, t); yield return null; }
+            for (float t = 0; t < 1; t += Time.deltaTime * 3.4f) {
                 waiting.transform.localPosition = new Vector3(Mathf.Lerp(edge.x, tray.x, t), Mathf.Lerp(edge.y, tray.y, t * t), Mathf.Lerp(edge.z, tray.z, t));
                 yield return null;
             }

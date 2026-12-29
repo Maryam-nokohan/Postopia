@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
 // Swirling rings, sparks and light for the random portal and the underground exit.
 public class PortalFx : MonoBehaviour {
     Transform portal, exit; float nextSpark; Game hidden;
     static readonly Color Violet = new(.7f, .2f, 1), Pink = new(1, .2f, .8f);
-    static Transform Make(string name) {
+    internal static Transform Make(string name) {
         var t = new GameObject(name).transform;
         for (int i = 0; i < 5; i++) {
             var ring = Fx.Circle(t, 2.2f - i * .4f, .14f - i * .018f, i % 2 == 0 ? Violet : Pink);
@@ -40,7 +41,7 @@ public class PortalFx : MonoBehaviour {
         warnLight.intensity = lit ? 8 : 1;
         warn.localScale = Vector3.one * (lit ? 1 : .85f);
     }
-    void Spin(Transform t) {
+    internal static void Spin(Transform t) {
         for (int i = 0; i < t.childCount; i++) {
             var c = t.GetChild(i);
             c.localRotation = Quaternion.Euler(Mathf.Sin(Time.time * 2 + i) * 9, Time.time * (60 + i * 30), 0);
@@ -52,7 +53,7 @@ public class PortalFx : MonoBehaviour {
     void LateUpdate() {
         var g = Game.I;
         if (!g || !g.IsServer) return;
-        if (!g.running.Value) { open = warning = false; nextOpen = -1; g.portalOn.Value = g.portalWarn.Value = false; return; }
+        if (!g.running.Value) { open = warning = false; nextOpen = -1; g.portalOn.Value = g.portalWarn.Value = false; due.Clear(); return; }
         if (nextOpen < 0) nextOpen = Time.time + Random.Range(35, 55);
         if (open && Time.time > closeAt) { open = false; nextOpen = Time.time + Random.Range(45, 75); }
         if (warning && Time.time > openAt) { warning = false; open = true; closeAt = Time.time + 6; }
@@ -70,6 +71,29 @@ public class PortalFx : MonoBehaviour {
             if (!warning) nextOpen = Time.time + 3;
         }
         g.portalPos.Value = spot; g.portalOn.Value = open; g.portalWarn.Value = warning;
+        Surprise(g);
+    }
+    // ---------- the surprise portal: exactly once per match for every human player ----------
+    const float SurpriseFrom = 20, SurpriseTo = 100; // seconds after the intro (or after joining)
+    readonly Dictionary<ulong, float> due = new(); // when each player gets it; -1 = already had it
+    void Surprise(Game g) {
+        float played = g.matchSeconds - (float)(g.endTime.Value - g.Now);
+        if (played < 0 || open || warning) return; // not during the intro or a normal portal
+        foreach (var p in FindObjectsOfType<Player>()) {
+            if (p.IsBot || !p.IsSpawned) continue;
+            if (!due.TryGetValue(p.NetworkObjectId, out var when)) due[p.NetworkObjectId] = when = played + Random.Range(SurpriseFrom, SurpriseTo);
+            if (when < 0 || played < when || p.transform.position.y < -3) continue; // already underground: wait
+            due[p.NetworkObjectId] = -1;
+            p.AmbushClientRpc();
+        }
+    }
+    // a portal that snaps open with no warning, then disappears by itself
+    public static void Flash(Vector3 at) {
+        var t = Make("SurprisePortal");
+        t.position = at + Vector3.up * .15f;
+        t.gameObject.AddComponent<SurprisePortal>();
+        var ps = Fx.Particles(t.position, Violet, .3f, 3, 1.2f, 1.8f);
+        ps.Emit(60); Destroy(ps.gameObject, 2);
     }
     void Update() {
         var g = Game.I;
@@ -91,4 +115,8 @@ public class PortalFx : MonoBehaviour {
                 var m = ps.main; m.gravityModifier = -.3f; ps.Emit(14); Destroy(ps.gameObject, 2);
             }
     }
+}
+public class SurprisePortal : MonoBehaviour {
+    void Start() { Destroy(gameObject, 2.5f); }
+    void Update() { PortalFx.Spin(transform); }
 }

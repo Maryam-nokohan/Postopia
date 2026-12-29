@@ -16,6 +16,8 @@ public class ClawMachineController : MonoBehaviour
     public float travelSpeed = 0.45f, dropSpeed = 0.4f;
     public float openAngle = 28f, closedAngle = -14f;
 
+    public const float Hurry = 3f; // higher = faster claw (1 = the old speed)
+
     public bool Busy { get; private set; }
     public ClawPrize WaitingPrize { get; private set; }
     public bool PrizeWaiting => WaitingPrize != null;
@@ -96,14 +98,14 @@ public class ClawMachineController : MonoBehaviour
         float bottomH = Vector3.Dot(rel, up);   // negative: below the resting claw
         float headH = Mathf.Max(bottomH + prize.height + 0.11f, bottomH + 0.215f);
         yield return MoveDrop(Mathf.Max(0f, -headH));
-        yield return new WaitForSeconds(0.25f);
+        yield return new WaitForSeconds(0.25f / Hurry);
 
         // Grab: the item is pulled into the fingers and then follows the claw
         held = prize;
         heldOffset = prize.transform.position - head.position;
         Vector3 from = heldOffset, to = -up * (0.09f + prize.height);
         yield return Fingers(closedAngle);
-        for (float t = 0; t < 1f; t += Time.deltaTime * 5f)
+        for (float t = 0; t < 1f; t += Time.deltaTime * 5f * Hurry)
         {
             heldOffset = Vector3.Lerp(from, to, t);
             Apply();
@@ -113,7 +115,7 @@ public class ClawMachineController : MonoBehaviour
 
         yield return MoveDrop(0f);
         yield return MovePlanar(0f, 0f);
-        yield return new WaitForSeconds(0.3f);
+        yield return new WaitForSeconds(0.3f / Hurry);
 
         // Release: fall down the chute into the tray
         held = null;
@@ -122,7 +124,7 @@ public class ClawMachineController : MonoBehaviour
         float distance = Vector3.Dot(start - tray.position, up), speed = 0f, fallen = 0f;
         while (fallen < distance)
         {
-            speed += 4f * Time.deltaTime;
+            speed += 4f * Hurry * Hurry * Time.deltaTime;
             fallen = Mathf.Min(distance, fallen + speed * Time.deltaTime);
             prize.transform.position = start - up * fallen;
             yield return null;
@@ -136,8 +138,8 @@ public class ClawMachineController : MonoBehaviour
     {
         while (!Mathf.Approximately(w, tw) || !Mathf.Approximately(d, td))
         {
-            w = Mathf.MoveTowards(w, tw, travelSpeed * Time.deltaTime);
-            d = Mathf.MoveTowards(d, td, travelSpeed * Time.deltaTime);
+            w = Mathf.MoveTowards(w, tw, travelSpeed * Hurry * Time.deltaTime);
+            d = Mathf.MoveTowards(d, td, travelSpeed * Hurry * Time.deltaTime);
             Apply();
             yield return null;
         }
@@ -147,7 +149,7 @@ public class ClawMachineController : MonoBehaviour
     {
         while (!Mathf.Approximately(drop, target))
         {
-            drop = Mathf.MoveTowards(drop, target, dropSpeed * Time.deltaTime);
+            drop = Mathf.MoveTowards(drop, target, dropSpeed * Hurry * Time.deltaTime);
             Apply();
             yield return null;
         }
@@ -157,7 +159,7 @@ public class ClawMachineController : MonoBehaviour
     {
         while (!Mathf.Approximately(angle, target))
         {
-            angle = Mathf.MoveTowards(angle, target, 80f * Time.deltaTime);
+            angle = Mathf.MoveTowards(angle, target, 80f * Hurry * Time.deltaTime);
             Apply();
             yield return null;
         }

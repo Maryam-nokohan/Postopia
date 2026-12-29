@@ -46,7 +46,9 @@ public static class Fx {
         ps.Emit(count); Object.Destroy(ps.gameObject, 2);
     }
     public static void Smoke(Vector3 at) {
-        var ps = Particles(at + Vector3.up, new Color(.55f, .45f, .7f, .9f), 3.5f, .5f, 5, 2.5f);
+        var ps = Particles(at + Vector3.up, new Color(1, .72f, .12f, .9f), 3.5f, .5f, 5, 2.5f);
+        var m = ps.main; // chips colours: every puff is somewhere between yellow and orange
+        m.startColor = new ParticleSystem.MinMaxGradient(new Color(1, .85f, .15f, .9f), new Color(1, .5f, .05f, .9f));
         ps.Emit(140); Object.Destroy(ps.gameObject, 6);
     }
     public static GameObject Block(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Color c, Texture2D logo) {
