@@ -27,6 +27,7 @@ public partial class Player : NetworkBehaviour {
     }
     public override void OnNetworkSpawn() {
         cc = GetComponent<CharacterController>();
+        if (IsServer && !IsBot && !IsOwner) StartCoroutine(SendGum());
         box = transform.Find("Box").gameObject;
         transform.Find("Body").GetComponent<Renderer>().material.color = IsPostman ? Color.blue : Color.red;
         if (IsBot) { // a bot keeps its collider so it can walk, on the layer rays ignore
@@ -59,9 +60,8 @@ public partial class Player : NetworkBehaviour {
         if (looseBeam) Destroy(looseBeam.gameObject);
         if (tongue) Destroy(tongue.gameObject);
         if (!IsLocal) return;
-        foreach (var o in blobs.Values) if (o) Destroy(o);
+        ForgetGum();
         EndVision();
-        blobs.Clear();
         Cursor.lockState = CursorLockMode.None;
         if (menuCamera) menuCamera.SetActive(true);
     }
@@ -85,6 +85,7 @@ public partial class Player : NetworkBehaviour {
         Posse();
         TongueVisual();
         LooseVisual();
+        GumVisual();
         BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
@@ -119,7 +120,7 @@ public partial class Player : NetworkBehaviour {
     }
     void ShowHands() {
         ShowParcel();
-        sling.SetActive(!IsPostman && Held == Item.None && !carrying.Value && !laptopOut);
+        sling.SetActive(!IsPostman && Held == Item.None && !carrying.Value && !laptopOut && !GadgetInHand);
         if (!Visual.Ready) return;
     }
     void Move() {

@@ -166,9 +166,11 @@ public partial class Player {
 
     // ---------- using a gadget ----------
     // seconds until the effect happens, timed to the hand animations
-    static float UseTime(Item i) => i == Item.Chips ? 1.4f : i == Item.StickyGum ? 2.9f : i == Item.FakeMare ? 1.7f
+    static float UseTime(Item i) => i == Item.Chips ? 1.4f : i == Item.StickyGum ? 2.4f : i == Item.FakeMare ? 1.7f
         : i == Item.Phone ? 1.5f : i == Item.BubbleGum ? 2 : i == Item.EnergyDrink ? 1.5f : .9f;
     static bool IsDrink(Item i) => i == Item.EnergyDrink || i == Item.FakeMare;
+    FrogGadgets gadgetArms; // the frog is still putting a gadget away: no slingshot yet
+    bool GadgetInHand => (gadgetArms ? gadgetArms : gadgetArms = cam.GetComponentInChildren<FrogGadgets>()) && gadgetArms.Busy;
     bool HasGadgetArms => cam && cam.GetComponentInChildren<FrogGadgets>();
     [ServerRpc] void UseShoesServerRpc() {
         if (!Game.I.running.Value || Count(Item.Shoes) < 1) return;
@@ -196,7 +198,7 @@ public partial class Player {
         var g = Game.I;
         if (!g || !g.running.Value) yield break;
         if (used == Item.Chips) { SmokeClientRpc(transform.position); StunCowboys(transform.position, aim); }
-        else if (used == Item.StickyGum) DropGum(transform.position - aim * 1.5f);
+        else if (used == Item.StickyGum) ThrowGum(g);
         else if (used == Item.FakeMare) visionUntil.Value = g.Now + VisionTime;
         else if (used == Item.Phone) g.jamUntil.Value = g.Now + 20;
         else if (used == Item.BubbleGum) shieldUntil.Value = g.Now + 8;

@@ -5,6 +5,7 @@ public class FrogGadgets : MonoBehaviour {
     public const string HandCan = "HandCan"; // the drink can, put in place of the bottle by FrogVisual
     Animation anim; FrogAnim movement; Player player; Transform rightProp, leftSide;
     Item held = Item.None; string family; bool busy; Vector3 rightHome;
+    public bool Busy => busy;
     Transform can; Vector3 home; Quaternion homeTurn; float sip; // sip: 0 = held out, 1 = at the mouth
 
     public static bool Has(Item i) => Family(i) != null;
@@ -91,8 +92,7 @@ public class FrogGadgets : MonoBehaviour {
             yield return Play("StickyGum_Open_Package", 1.6f);
             yield return Play("StickyGum_Take_Gum", 1.6f);
             yield return Play("StickyGum_Eat_Gum", 1.6f);
-            yield return Play("StickyGum_Deploy_Gum", 1.6f);
-            yield return Play("StickyGum_Unequip", 1.4f);
+            // then Player.ThrowGum spits it out, with the throwing gesture
         } else if (item == Item.FakeMare) {
             if (anim["FakeMare_Equip"]) yield return Play("FakeMare_Equip", anim["FakeMare_Equip"].length / .5f); // half a second
             anim.CrossFade("FakeMare_Idle_Hold", .1f);
@@ -105,7 +105,9 @@ public class FrogGadgets : MonoBehaviour {
             yield return Play("Smartphone_Deactivate", 1.6f);
             yield return Play("Smartphone_Unequip", 1.4f);
         }
-        family = null; Show(null); movement.busy = false; busy = false;
+        family = null; Show(null); movement.busy = false;
+        while (player.Held == item) yield return null; // the server is a moment behind: don't take it out again
+        busy = false;
     }
 
     // Unity imports these materials flat or too dark, so set them here.

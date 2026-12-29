@@ -126,9 +126,9 @@ public partial class Player {
 
         if (Shielded) Edge(W, H, new Color(1, .45f, .8f, .6f));
         if (stickyUntil.Value > g.Now) {
-            Edge(W, H, new Color(.3f, .9f, .4f, .85f));
-            for (int i = 0; i < 14; i++) Box(new Rect(Mathf.Repeat(i * 397, W), H - 60 - Mathf.Repeat(i * 71, 130), 60 + i % 4 * 25, 40 + i % 3 * 20), new Color(.3f, .9f, .5f, .55f), 40);
-            Shout(new Vector2(mid, H / 2 + 190), "SPLAT!", 70, Acid, Ink, -6);
+            Edge(W, H, new Color(1, .3f, .68f, .8f));
+            for (int i = 0; i < 14; i++) Box(new Rect(Mathf.Repeat(i * 397, W), H - 60 - Mathf.Repeat(i * 71, 130), 60 + i % 4 * 25, 40 + i % 3 * 20), new Color(1, .3f, .68f, .6f), 40);
+            Shout(new Vector2(mid, H / 2 + 190), "STUCK!", 70, GumPink, Ink, -6);
         }
 
         bool hack = Jammed;
