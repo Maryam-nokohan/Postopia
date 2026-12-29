@@ -22,53 +22,53 @@ public partial class Player {
             float push = Mathf.Min(BodyGap - away.magnitude, (height > .7f ? 9 : 6) * dt);
             cc.Move(dir * push);
         }
-        if (Time.time > carSafeUntil) foreach (var car in cars) if (car && CarHits(car)) break;
+        foreach (var car in cars) if (car && CarHits(car)) break;
         if (knock.sqrMagnitude > .05f) { cc.Move(knock * dt); knock *= Mathf.Exp(-3.5f * dt); }
     }
 
+    // Moving cars and the train are solid: they always push you out of their way, and a hit throws you.
     bool CarHits(Mover car) {
         var parts = car.GetComponentsInChildren<Renderer>();
-        Bounds b = default; bool any = false;
+        Bounds all = default; bool any = false;
         foreach (var r in parts) {
             if (r is TrailRenderer) continue;
-            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            if (!any) { all = r.bounds; any = true; } else all.Encapsulate(r.bounds);
         }
+        if (!any) return false;
         var p = transform.position;
-        if (!any || p.y - 1 > b.max.y - .4f || p.y + 1 < b.min.y) return false; // jumping over or riding is fine
-        if (p.x < b.min.x - .5f || p.x > b.max.x + .5f || p.z < b.min.z - .5f || p.z > b.max.z + .5f) return false;
-        // direction of travel along its track, and a shove off to the side so you leave its path
+        var shift = Globe.Near(p, all.center) - all.center; // the map loops, so measure the short way
+        bool touched = false;
+        foreach (var r in parts) {
+            if (r is TrailRenderer) continue;
+            var b = r.bounds; b.center += shift;
+            if (p.y - 1 > b.max.y - .4f || p.y + 1 < b.min.y) continue; // above it (jumping, riding) or below it
+            if (p.x < b.min.x - .5f || p.x > b.max.x + .5f || p.z < b.min.z - .5f || p.z > b.max.z + .5f) continue;
+            touched = true; break;
+        }
+        if (!touched) return false;
+
         var nm = Unity.Netcode.NetworkManager.Singleton;
-        float t = (float)nm.ServerTime.Time;
+        float t = nm && nm.IsListening ? (float)nm.ServerTime.Time : Time.time;
         var travel = car.offset.normalized * (Mathf.Repeat(t * 2 / car.period, 2) < 1 ? 1 : -1);
-        var side = Vector3.Cross(Vector3.up, travel);
-        if (Vector3.Dot(p - b.center, side) < 0) side = -side;
-        knock = (travel + side).normalized * CarKnock; vy = CarLift; carSafeUntil = Time.time + .8f;
-        if (IsLocal) { Flash(new Color(1, .3f, .2f), "HONK! YOU GOT HIT!"); }
-        Fx.Burst(p, new Color(1, .8f, .2f), 30);
+        var side = Vector3.Cross(Vector3.up, travel).normalized;
+        var from = p - (all.center + shift);
+        if (Vector3.Dot(from, side) < 0) side = -side;
+        // get clear of its side straight away, so it can never drive through you
+        float half = Mathf.Abs(side.x) * all.extents.x + Mathf.Abs(side.z) * all.extents.z;
+        float outBy = half + .6f - Vector3.Dot(from, side);
+        if (outBy > 0) cc.Move(side * outBy);
+
+        if (Time.time > carSafeUntil) {
+            knock = (travel * .6f + side).normalized * CarKnock; vy = CarLift; carSafeUntil = Time.time + .8f;
+            if (IsLocal) { Flash(new Color(1, .3f, .2f), "HONK! YOU GOT HIT!"); }
+            Fx.Burst(transform.position, new Color(1, .8f, .2f), 30);
+        }
         return true;
     }
 
     static void FindCars() {
-        if (cars != null && (cars.Length == 0 || cars[0])) return;
-        cars = System.Array.FindAll(FindObjectsOfType<Mover>(), m => m.name.StartsWith("CAR_"));
-        foreach (var c in cars) CarStreaks(c);
-    }
-    // neon speed streaks behind the traffic
-    static void CarStreaks(Mover car) {
-        var parts = car.GetComponentsInChildren<Renderer>();
-        if (parts.Length == 0) return;
-        var b = parts[0].bounds; foreach (var r in parts) b.Encapsulate(r.bounds);
-        var across = Vector3.Cross(Vector3.up, car.offset.normalized);
-        float half = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(across.x), 0, Mathf.Abs(across.z))));
-        for (int i = -1; i <= 1; i++) {
-            var go = new GameObject("Streak");
-            go.transform.position = b.center + across * (i * half * .85f) + Vector3.up * (i == 0 ? b.extents.y * .6f : -b.extents.y * .3f);
-            go.transform.SetParent(car.transform, true);
-            var tr = go.AddComponent<TrailRenderer>();
-            tr.material = new Material(Shader.Find("Sprites/Default"));
-            tr.time = .5f; tr.startWidth = .25f; tr.endWidth = 0;
-            tr.startColor = i == 0 ? new Color(1, 1, 1, .7f) : new Color(.2f, .9f, 1, .8f); tr.endColor = new Color(1, .2f, .7f, 0);
-        }
+        if (cars != null && cars.Length > 0 && cars[0]) return;
+        cars = System.Array.FindAll(FindObjectsOfType<Mover>(), m => m.name.StartsWith("CAR_") || m.name == "Train");
     }
 
     // ---------- anime speed lines ----------
