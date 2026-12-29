@@ -11,5 +11,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Game.unity
     guid: a7720a7915235a7489829be71d6f4fd6
+  - enabled: 1
+    path: Assets/Scenes/Lobby.unity
+    guid: 9073f7c9bb106954cbc29166dffaa9bd
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: b570b1d2c43a7e443afa09722747c425, type: 2}
