@@ -176,8 +176,8 @@ public partial class Player {
         }
     }
     static void Edge(float W, float H, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(new Rect(0, 0, W, H), Vignette); GUI.color = old; }
-    void FxHud(float W, float H) {
-        var g = Game.I; float s = Screen.height / 1080f, mid = W / 2;
+void OldFxHud(float W, float H) {
+            var g = Game.I; float s = Screen.height / 1080f, mid = W / 2;
         if (g.running.Value) SpeedLines(W, H);
         if (Fast && g.running.Value) {
             Edge(W, H, new Color(.15f, .5f, 1, .8f));
