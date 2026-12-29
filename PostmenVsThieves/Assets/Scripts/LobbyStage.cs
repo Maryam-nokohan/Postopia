@@ -51,6 +51,7 @@ public class LobbyStage : MonoBehaviour {
         if (key == shown) return;
         var visual = NetworkManager.Singleton.NetworkConfig.PlayerPrefab.GetComponent<FrogVisual>();
         if (!visual) return;
+        if (shown != null) Sound.Play("lobby_change");
         shown = key;
         foreach (var a in actors) if (a) Destroy(a);
         actors.Clear();

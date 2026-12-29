@@ -142,7 +142,7 @@ public partial class Player {
             if (to != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), ease);
             pitch = Mathf.Lerp(pitch, 6, ease); cam.transform.localEulerAngles = new Vector3(pitch, 0, 0);
         }
-        if (licking.Value >= 0) { if (Input.GetKeyDown(KeyCode.E)) ReelServerRpc(); return; }
+        if (licking.Value >= 0) { if (Input.GetKeyDown(KeyCode.E)) { Sound.Play("reel_tap"); ReelServerRpc(); } return; }
 
         if (!fist) {
             fist = Fx.Block(PrimitiveType.Sphere, cam.transform, Vector3.zero, new Vector3(.12f, .1f, .13f), new Color(.95f, .95f, .9f), null).transform;

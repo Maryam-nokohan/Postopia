@@ -61,6 +61,7 @@ public partial class Player {
         if (Time.time > carSafeUntil) {
             knock = (travel * .6f + side).normalized * CarKnock; vy = CarLift; carSafeUntil = Time.time + .8f;
             if (IsLocal) { Flash(new Color(1, .3f, .2f), "HONK! YOU GOT HIT!"); }
+            if (IsLocal) Sound.Play("car_honk"); else Sound.At("car_honk", transform.position);
             Fx.Burst(transform.position, new Color(1, .8f, .2f), 30);
         }
         return true;

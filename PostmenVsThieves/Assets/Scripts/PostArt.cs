@@ -91,7 +91,9 @@ public static class PostArt {
         Sheet(r, Paper, Ink);
         if (hover || marked) Swipe(new Rect(r.x + 14, r.y + 10, r.width - 28, r.height - 20));
         Text(r, hover ? label + "  \u2192" : label, size, enabled ? Ink : new Color(.1f, .1f, .15f, .35f));
-        return GUI.Button(r, GUIContent.none, GUIStyle.none) && enabled;
+        bool pressed = GUI.Button(r, GUIContent.none, GUIStyle.none) && enabled;
+        if (pressed) Sound.Play("ui_click");
+        return pressed;
     }
     // the angry stork or the shocked frog, cut from the menu poster
     public static void Portrait(Rect r, bool thief) {

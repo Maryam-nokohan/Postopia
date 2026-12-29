@@ -88,7 +88,7 @@ public class PortalFx : MonoBehaviour {
         }
     }
     // a portal that snaps open with no warning, then disappears by itself
-    public static void Flash(Vector3 at) {
+    public static void Flash(Vector3 at) { Sound.At("portal_ambush", at);
         var t = Make("SurprisePortal");
         t.position = at + Vector3.up * .15f;
         t.gameObject.AddComponent<SurprisePortal>();

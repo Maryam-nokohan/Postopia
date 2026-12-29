@@ -23,16 +23,11 @@ public partial class Player {
             return best;
         }
     }
-    string Goal => transform.position.y < -5 ? "Find the exit" : IsPostman ? (carrying.Value ? $"Deliver {ParcelName(parcel.Value)}  (+{DeliveryPoints(parcel.Value)})" : "Pick up a package at the Post Office")
-        : carrying.Value ? "Run to your Garage" : "Stone a postman, then tongue the package";
+    string Goal => transform.position.y < -5 ? "Find the exit" : IsPostman ? (carrying.Value ? $"Deliver {ParcelName(parcel.Value)}  +{DeliveryPoints(parcel.Value)}" : "Get a package")
+        : carrying.Value ? "To your Garage" : "Steal a package";
     void OnDisable() { if (map) { Destroy(map.gameObject); CloseMapAll(); } OnDisableHazards(); }
 
     static void Fill(Rect r, Color c) { var old = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = old; }
-    void Card(Rect r, string s, Color accent, int size) {
-        Fill(r, new Color(.05f, .03f, .1f, .82f)); Fill(new Rect(r.x, r.y, 6, r.height), accent);
-        text ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-        text.fontSize = size; text.normal.textColor = Color.white; GUI.Label(r, s, text);
-    }
     void Dot(Vector3 world, Color c) {
         var p = map.WorldToScreenPoint(world);
         if (!map.pixelRect.Contains(p)) return;
@@ -79,6 +74,7 @@ public partial class Player {
         if (paused) { PauseGui(); return; }
         float s = Screen.height / 1080f, W = Screen.width / s, H = 1080, mid = W / 2;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
+        if (ResultOpen) { mapOpen = false; ResultHud(W, H); return; }
         if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
         Color team = IsPostman ? new Color(.25f, .65f, 1) : new Color(1, .3f, .35f);
         if (struggle.Value) { StruggleHud(W, H); return; }
@@ -90,8 +86,7 @@ public partial class Player {
             Dot(p.transform.position, Color.red);
             if (p.carrying.Value && (!closest || Vector3.Distance(transform.position, p.transform.position) < Vector3.Distance(transform.position, closest.transform.position))) closest = p;
         }
-        if (Vision) VisionHud(mid, W, H);
-        else if (closest) Marker(closest, W, H);
+        if (closest) Marker(closest, W, H);
         if (!Jammed && FindLoose(out var lost)) Dot(lost, Color.yellow);
         if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
         if (flag.HasValue && !Jammed) {
@@ -105,39 +100,32 @@ public partial class Player {
             GUI.matrix = keep;
         }
 
+        if (!Jammed) MachineHud(W, H);
+
         double left = g.running.Value ? System.Math.Max(0, g.endTime.Value - g.Now) : 0;
         Card(new Rect(mid - 250, 14, 160, 60), $"POST  {g.postScore.Value}", new Color(.25f, .65f, 1), 28);
         Card(new Rect(mid - 82, 14, 164, 70), $"{(int)left / 60}:{(int)left % 60:00}", Color.white, 36);
         Card(new Rect(mid + 90, 14, 160, 60), $"THIEF  {g.thiefScore.Value}", new Color(1, .3f, .35f), 28);
         if (!Jammed) {
-        Card(new Rect(18, 18, 430, 74), $"{Goal}\n{Vector3.Distance(transform.position, GoalPos):0} m", team, 20);
+        Card(new Rect(18, 18, 430, 74), $"{Goal}   {Vector3.Distance(transform.position, GoalPos):0} m", team, 20);
         // arrow to the goal
         var to = GoalPos - transform.position; to.y = 0;
         float angle = Vector3.SignedAngle(transform.forward, to, Vector3.up);
-        var old = GUI.matrix; GUIUtility.RotateAroundPivot(angle, new Vector2(mid, 140) * s);
-        for (int i = 0; i < 12; i++) Fill(new Rect(mid - i * 2.5f, 116 + i * 2.5f, i * 5 + 2, 3), Color.green);
-        Fill(new Rect(mid - 6, 144, 12, 20), Color.green);
-        GUI.matrix = old;
+        NeonArrow(new Vector2(mid, 140), angle, W, H);
         }
         GadgetHud(mid, H);
         TheftHud(mid, H);
         StruggleResult(W);
 
         if (Time.time < msgUntil) Card(new Rect(mid - 340, 180, 680, 54), msg, Color.yellow, 24);
-        int things = 0; foreach (var i in Owned()) things += Count(i);
-        string hand = (IsPostman ? "" : Time.time >= stoneReady ? "SLINGSHOT: CLICK\n" : $"Reloading {stoneReady - Time.time:0}\n") + $"TAB: inventory ({things})";
-        var card = new Rect(mid - 210, H - 130, 420, 100);
-        Card(card, hand, Brands.Tint(Item.None), 22);
-        var logo = carrying.Value && parcel.Value != (int)Parcel.Chips ? Brands.Logo(Item.None) : null;
-        if (logo) GUI.DrawTexture(new Rect(card.xMax + 12, card.y, 100, 100), logo, ScaleMode.ScaleToFit);
-        Card(new Rect(18, H - 90, 250, 60), IsPostman ? "E: PECK LUNGE   G: throw" : "E: tongue   G: throw", team, 18);
-        if (!g.running.Value) {
-            int a = g.postScore.Value, b = g.thiefScore.Value;
-            string result = g.endTime.Value == 0 ? "WAITING FOR PLAYERS" : a > b ? "POSTMEN WIN" : b > a ? "THIEVES WIN" : "DRAW";
-            Card(new Rect(mid - 300, H / 2 - 120, 600, 90), result, team, 40);
-            Card(new Rect(mid - 300, H / 2 - 22, 600, 70), (IsServer ? "ENTER: play again    ESC: lobby" : "Waiting for the host    ESC: menu") + (brandUses > 0 ? $"\nGadgets you used: {brandUses}" : ""), team, 20);
-        }
+        TabBadge(W, H);
+        // key help only at the start of a match
+        if (!g.running.Value) helpUntil = 0;
+        else if (helpUntil == 0) helpUntil = Time.time + 20;
+        if (Time.time < helpUntil) Card(new Rect(18, H - 90, 250, 60), IsPostman ? "E  peck    G  throw" : "Click  sling    E  tongue    G  throw", team, 17);
+        if (!g.running.Value) Card(new Rect(mid - 300, H / 2 - 120, 600, 90), IsServer ? "WAITING FOR PLAYERS   ENTER: start" : "WAITING FOR THE HOST", team, 28);
         Fill(new Rect(mid - 2, H / 2 - 9, 4, 18), Color.white); Fill(new Rect(mid - 9, H / 2 - 2, 18, 4), Color.white);
+        CelebrateHud(W, H);
         BagHud(mid, H);
     }
 }

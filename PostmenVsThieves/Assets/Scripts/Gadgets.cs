@@ -13,7 +13,10 @@ public partial class Player {
     public NetworkVariable<int> credits = new(StartCredits);
     public NetworkVariable<long> bag = new(); // inventory: 8 bits of count per item
     public NetworkVariable<double> trackUntil = new();
-    double payAt; bool usingItem, hadShoes, bagOpen; GameObject shield;
+    double payAt; bool usingItem, hadShoes, bagOpen; float examine; GameObject shield;
+    static int nextFake;
+    static readonly Dictionary<int, Vector3> fakes = new();          // server
+    static readonly Dictionary<int, GameObject> fakeProps = new();   // every player
 
     bool Jammed => IsPostman && Game.I && Game.I.jamUntil.Value > Game.I.Now;
     bool TraceReady => streak.Value >= LaptopStreak && Time.time >= laptopReady;
@@ -48,9 +51,14 @@ public partial class Player {
     }
     void BagUpdate() {
         if (mapOpen) { bagOpen = false; return; }
-        if (Input.GetKeyDown(KeyCode.Tab)) SetBag(!bagOpen);
+        if (Input.GetKeyDown(KeyCode.Tab)) { SetBag(!bagOpen); tabAt = Time.time; wheelHover = -1; }
         if (!bagOpen) return;
         var list = Owned();
+        // hold TAB, point, let go. A quick tap keeps the wheel open for clicking
+        if (Input.GetKeyUp(KeyCode.Tab) && Time.time - tabAt > .25f) {
+            if (wheelHover >= 0 && wheelHover < list.Count) UseFromBag(list[wheelHover]); else SetBag(false);
+            return;
+        }
         for (int i = 0; i < list.Count; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { UseFromBag(list[i]); return; }
     }
@@ -63,22 +71,6 @@ public partial class Player {
         } else if (item.Value != 0) Say("Still using the last one...");
         else { brandUses++; Say($"{Brands.Name(i)}: {Brands.Hint(i)}"); UseItemServerRpc(i, aimDir); }
     }
-    void BagHud(float mid, float H) {
-        if (!bagOpen) return;
-        var list = Owned();
-        float h = 110 + Mathf.Max(1, list.Count) * 68, top = H / 2 - h / 2;
-        Box(new Rect(mid - 300, top, 600, h), new Color(.06f, .04f, .11f, .95f), 24);
-        Words(new Rect(mid - 280, top + 14, 560, 44), "INVENTORY", 34, Color.white);
-        if (list.Count == 0) Words(new Rect(mid - 280, top + 76, 560, 50), "Empty. Buy something first.", 24, Color.gray);
-        for (int i = 0; i < list.Count; i++) {
-            var r = new Rect(mid - 270, top + 76 + i * 68, 540, 58);
-            Box(r, new Color(1, 1, 1, .1f), 12); Box(r, Brands.Tint(list[i]), 12, 3);
-            Words(r, $"{i + 1}.  {Brands.Name(list[i])}   x{Count(list[i])}", 24, Color.white);
-            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) UseFromBag(list[i]);
-        }
-        Words(new Rect(mid - 280, top + h - 30, 560, 26), "Click or press the number. TAB closes.", 18, Color.gray);
-    }
-
     // ---------- gadget machines ----------
     bool MyMachine(ClawStation s) => s && s.thieves != IsPostman;
     bool ClawUse() {
@@ -224,7 +216,7 @@ public partial class Player {
         for (float t = 0; t < time && prop; t += Time.deltaTime) {
             float k = Mathf.SmoothStep(0, 1, t / time * 2.5f) * Mathf.SmoothStep(0, 1, (time - t) * 5);
             stork.raise = k;
-            float tilt = IsDrink(used) ? -70 * k : used == Item.Chips ? Mathf.Sin(t * 30) * 12 : 0;
+            float tilt = used == Item.EnergyDrink ? -70 * k : used == Item.Chips ? Mathf.Sin(t * 30) * 12 : 0;
             grip.turn = StorkAnim.Upright * Quaternion.Euler(tilt, 180, 0);
             if (gum && t > .7f) prop.SetActive(false); // it is in your mouth now
             yield return null;
@@ -239,9 +231,9 @@ public partial class Player {
         float time = UseTime(used);
         for (float t = 0; t < time && prop; t += Time.deltaTime) {
             float k = Mathf.SmoothStep(0, 1, t / time * 2.5f);
-            var to = gum || IsDrink(used) ? new Vector3(0, -.13f, .3f) : new Vector3(0, -.16f, .48f);
+            var to = gum || used == Item.EnergyDrink ? new Vector3(0, -.13f, .3f) : new Vector3(0, -.16f, .48f);
             prop.transform.localPosition = Vector3.Lerp(new Vector3(-.2f, -.25f, .5f), to, k);
-            float tilt = IsDrink(used) ? -70 * k : used == Item.Chips ? Mathf.Sin(t * 30) * 12 : 0;
+            float tilt = used == Item.EnergyDrink ? -70 * k  : used == Item.Chips ? Mathf.Sin(t * 30) * 12 : 0;
             prop.transform.localRotation = Quaternion.Euler(tilt, 180, 0);
             if (gum && t > .7f) prop.SetActive(false); // it is in your mouth now
             yield return null;
@@ -277,11 +269,42 @@ public partial class Player {
     void GadgetServerTick(Game g) {
         if (!g.running.Value) {
             credits.Value = StartCredits; bag.Value = 0; item.Value = 0; hadShoes = false; usingItem = false; plays = 0;
-            shieldUntil.Value = trackUntil.Value = visionUntil.Value = 0; payAt = 0;
+            shieldUntil.Value = trackUntil.Value = 0; payAt = 0;
+            foreach (var id in new List<int>(fakes.Keys)) { fakes.Remove(id); FakeClientRpc(id, default, false); }
             return;
         }
         if (payAt == 0) payAt = g.Now + 30;
         if (g.Now > payAt) { payAt += 30; credits.Value += 10; }
+        if (!IsPostman) return;
+        foreach (var f in new List<KeyValuePair<int, Vector3>>(fakes))
+            if (Vector3.Distance(Ground(transform.position), f.Value) < 1) {
+                fakes.Remove(f.Key); FakeClientRpc(f.Key, default, false);
+                dizzyUntil.Value = g.Now + 4; TellClientRpc("That was a FAKE Mare! You feel dizzy.");
+            }
+    }
+    [ClientRpc] void FakeClientRpc(int id, Vector3 at, bool add) {
+        if (fakeProps.TryGetValue(id, out var old) && old) Destroy(old);
+        fakeProps.Remove(id);
+        if (add) fakeProps[id] = Model("FakeMare", null, at, 1.6f);
+    }
+    int LookedAtBottle() {
+        foreach (var f in fakeProps) {
+            if (!f.Value) continue;
+            var to = f.Value.transform.position + Vector3.up * .2f - cam.transform.position;
+            if (to.magnitude < 5 && Vector3.Angle(cam.transform.forward, to) < 12) return f.Key;
+        }
+        return 0;
+    }
+    void GadgetUpdate() {
+        LaptopUpdate();
+        int id = IsPostman ? LookedAtBottle() : 0;
+        examine = id != 0 && Input.GetKey(KeyCode.F) ? examine + Time.deltaTime : 0;
+        if (examine > 1.5f) { examine = 0; ExamineServerRpc(id); }
+    }
+    [ServerRpc] void ExamineServerRpc(int id) {
+        if (!fakes.Remove(id)) return;
+        FakeClientRpc(id, default, false);
+        TellClientRpc("Good eye! It was a fake.");
     }
     void GadgetHud(float mid, float H) {
         Card(new Rect(18, H - 160, 250, 60), $"CREDITS  {credits.Value}", Color.yellow, 24);
@@ -293,9 +316,10 @@ public partial class Player {
         LaptopHud(mid, H);
         if (!IsPostman) {
             var game = Game.I; double wait = game.phoneReady.Value - game.Now;
-            Card(new Rect(18, H - 230, 250, 60), game.deliveries.Value < PhoneUnlock ? $"Phone locked: {game.deliveries.Value}/{PhoneUnlock}"
+            Card(new Rect(18, H - 230, 250, 60), game.deliveries.Value < PhoneUnlock ? $"Phone  {game.deliveries.Value}/{PhoneUnlock}"
                 : wait > 0 ? $"Phone network {wait:0} s" : "Phone in the shop!", Brands.Tint(Item.Phone), 18);
         }
+        if (IsPostman && LookedAtBottle() != 0) prompt = examine > 0 ? $"Inspecting... {examine / 1.5f * 100:0}%" : "Hold F: inspect the bottle";
         if (prompt != null) Card(new Rect(mid - 230, H / 2 + 40, 460, 48), prompt, Color.white, 22);
         if (shoesArmed || onWall) Card(new Rect(mid + 225, H - 90, 320, 60), onWall ? $"WALL WALK {Mathf.Max(0, wallUntil - Time.time):0} s\nSPACE: jump off" : "SHOES ON\nwalk into a wall", Brands.Tint(Item.Shoes), 17);
     }

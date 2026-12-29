@@ -70,10 +70,10 @@ public partial class Player : NetworkBehaviour {
     [ClientRpc] public void RespawnClientRpc() {
         if (!IsOwner) return;
         SetPause(false); shoesArmed = false; SetBag(false);
-        stoneReady = boostUntil = laptopReady = 0; pending = null; brandUses = 0;
+        stoneReady = boostUntil = laptopReady = 0; pending = null; brandUses = 0; myRuns = myPoints = 0; partyAt = -10;
         Teleport(Spawn);
     }
-    public void Say(string s) { msg = s; msgUntil = Time.time + 3; }
+    public void Say(string s) { if (Celebrate(s)) return; msg = s; msgUntil = Time.time + 3; }
 
     void Update() {
         ShowBackpack();
@@ -89,16 +89,16 @@ public partial class Player : NetworkBehaviour {
         BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
-        VisionVisual();
-        if (AmbushUpdate(g)) return;
+        GoalArt();
         ReadInput();
+        ResultCursor();
         if (paused) { PausedIdle(); return; }
         if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
         if (struggle.Value) { StruggleUpdate(); return; }
         EndStruggleView();
         if (InTongueFight) { TongueUpdate(); return; }
         EndTongueView();
-        LaptopUpdate();
+        GadgetUpdate();
         BagUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
         if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? "Fetch a package at the Post Office!" : "Stone a postman, then tongue their package!"); }

@@ -112,7 +112,7 @@ public partial class Player {
     void StruggleUpdate() {
         if (!struggling) BeginStruggleView();
         // both hands are busy: no gadgets or laptop, but your legs are free
-        usePressed = false; laptopOut = false; laptopTime = 0;
+        usePressed = false; laptopOut = false; laptopTime = 0; examine = 0;
         if (laptop) laptop.gameObject.SetActive(false);
         can.SetActive(false); sling.SetActive(false); if (heldItem) heldItem.SetActive(false);
         // A / D side-step, SPACE jumps, W / S walk
@@ -173,9 +173,8 @@ public partial class Player {
     static void Box(Rect r, Color c, float round = 14, float border = 0) =>
         GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, border, round);
     void Words(Rect r, string s, int size, Color c) {
-        text ??= new GUIStyle(GUI.skin.label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-        text.fontSize = size;
-        text.normal.textColor = new Color(0, 0, 0, .6f * c.a); GUI.Label(new Rect(r.x + 2, r.y + 3, r.width, r.height), s, text);
+        TextStyle(size);
+        text.normal.textColor = new Color(.05f, .02f, .12f, c.a); GUI.Label(new Rect(r.x + 3, r.y + 4, r.width, r.height), s, text);
         text.normal.textColor = c; GUI.Label(r, s, text);
     }
     // a triangle arrow: dir -1 points left, 1 points right, 0 points up

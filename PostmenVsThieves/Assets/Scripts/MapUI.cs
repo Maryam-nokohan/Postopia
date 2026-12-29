@@ -47,6 +47,7 @@ public partial class Player {
     }
     void SetMap(bool open) {
         if (open && Jammed) { Say("Signal jammed!"); return; }
+        if (mapOpen != open) Sound.Play(open ? "map_open" : "map_close");
         mapOpen = open; pressed = false;
         Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
         if (open) ShowLevel(Below(transform.position));
@@ -158,7 +159,7 @@ public partial class Player {
     }
 
     // ---------- flag and route ----------
-    void SetFlag(Vector3 p, string name) {
+    void SetFlag(Vector3 p, string name) { Sound.Play("flag_set");
         p.y = Below(p) ? Deep : 0;
         flag = p; flagName = name; route.Clear(); routeTimer = 0;
         if (!beacon) {
@@ -189,7 +190,7 @@ public partial class Player {
             }
         }
         var gap = flag.Value - me; gap.y = 0;
-        if (under == Below(flag.Value) && gap.magnitude < 4) { Say($"You reached your flag: {flagName}"); ClearFlag(); return; }
+        if (under == Below(flag.Value) && gap.magnitude < 4) { Say($"You reached your flag: {flagName}"); Sound.Play("flag_reached"); ClearFlag(); return; }
         // drop points already passed
         while (route.Count > 1 && Flat(route[1] - me) <= Flat(route[0] - me) + 1) route.RemoveAt(0);
         routeTimer -= Time.deltaTime;

@@ -44,7 +44,7 @@ public partial class Player {
         if (mate && !mate.carrying.Value) { mate.TakePackage(what, true); mate.Gesture(Act.Catch); mate.TellClientRpc("CATCH! Deliver it for +1 bonus."); }
         else if (!carrying.Value) TakePackage(what, false); // the catcher left or grabbed another one
     }
-    [ClientRpc] void PassClientRpc(Vector3 a, Vector3 b, int what) {
+    [ClientRpc] void PassClientRpc(Vector3 a, Vector3 b, int what) { Sound.At("package_throw", a);
         var o = Model(what == (int)Parcel.Chips ? "Chips" : "MareDrink", null, a, 2.5f);
         var f = o.AddComponent<Flight>(); f.from = a; f.to = b;
     }

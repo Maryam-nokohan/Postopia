@@ -37,7 +37,7 @@ public partial class Player {
         lungeDir.Value = aim; lungeStart.Value = g.Now; lungeReady = g.Now + LungeCooldown; lungeHit = false;
         LungeClientRpc();
     }
-    [ClientRpc] void LungeClientRpc() => Fx.Ring(transform.position + Vector3.down * .7f, new Color(1, .8f, .2f), 3, .35f);
+    [ClientRpc] void LungeClientRpc() { Sound.At("lunge", transform.position); Fx.Ring(transform.position + Vector3.down * .7f, new Color(1, .8f, .2f), 3, .35f); }
 
     // every frame on the server, for every player
     void PeckServerTick(Game g) {

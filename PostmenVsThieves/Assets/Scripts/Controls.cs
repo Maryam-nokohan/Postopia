@@ -18,7 +18,7 @@ public partial class Player {
         if (!mapOpen && !bagOpen && Input.GetMouseButtonDown(0)) {
             if (Cursor.lockState == CursorLockMode.Locked) usePressed = true;
             else if (OverMinimap) SetMap(true);
-            else Cursor.lockState = CursorLockMode.Locked;
+            else if (!ResultOpen) Cursor.lockState = CursorLockMode.Locked;
         }
         grabPressed = Input.GetKeyDown(KeyCode.E);
         passPressed = Input.GetKeyDown(KeyCode.G);

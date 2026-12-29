@@ -23,7 +23,7 @@ namespace Postopia
             new Rect(639,456,365,137), new Rect(635,593,370,71),
             new Rect(633,664,375,82), new Rect(632,746,385,98)
         };
-        readonly Texture2D[] strips = new Texture2D[4];
+        readonly Texture2D[] strips = new Texture2D[5]; // the fifth is for EXIT
         Texture2D poster;
         AudioSource speaker;
         AudioClip click;
@@ -38,7 +38,8 @@ namespace Postopia
             Blue = new Color32(21,84,206,255), Pink = new Color32(243,36,99,255);
         static readonly Color32 Badge = new Color32(10,10,10,255);
         Color Team => Blue;
-        int Count => page == Page.Home || page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
+        static readonly Rect ExitRect = new Rect(1448,836,190,76);
+        int Count => page == Page.Home ? 5 : page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
                      page == Page.Run || page == Page.Score || page == Page.Join ? 2 :
                      page == Page.Missing || page == Page.Name || page == Page.Help || page == Page.Credits ? 1 : 3;
         float Scale => Mathf.Min(Screen.width/(float)W, Screen.height/(float)H);
@@ -79,7 +80,7 @@ namespace Postopia
         {
             const int x=625, y=H-846, w=393, h=398;
             Color32[] original = poster.GetPixels32();
-            for(int n=0;n<4;n++)
+            for(int n=0;n<5;n++)
             {
                 var pixels = new Color32[w*h];
                 for(int j=0;j<h;j++)
@@ -93,7 +94,7 @@ namespace Postopia
                         float light = Mathf.Clamp01(c.g/245f);
                         c = Color.Lerp(Ink, Paper,light);
                     }
-                    if(n!=0 && rows[n].Contains(new Vector2(px,py)) &&
+                    if(n!=0 && n<4 && rows[n].Contains(new Vector2(px,py)) &&
                        px>646+4*Mathf.Sin(py*1.2f) && px<999+4*Mathf.Sin(py*.81f) &&
                        py>rows[n].y+3+2*Mathf.Sin(px*.3f) && py<rows[n].yMax-4+2*Mathf.Cos(px*.2f))
                         c = Color.Lerp(Ink,Tape,Mathf.Clamp01(c.g/243f));
@@ -155,12 +156,21 @@ namespace Postopia
             start=Clock;
             Show(Page.Run);
         }
+        static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying=false;
+#else
+            Application.Quit();
+#endif
+        }
         void Activate()
         {
             Tick(.84f);
             if(page==Page.Home)
             {
-                if(focus==0 && string.IsNullOrWhiteSpace(gameScene)) StampRush();
+                if(focus==4) Quit();
+                else if(focus==0 && string.IsNullOrWhiteSpace(gameScene)) StampRush();
                 else Show(focus==0 ? Page.Play : focus==1 ? Page.Help : focus==2 ? Page.Credits : Page.Settings);
                 return;
             }
@@ -202,7 +212,7 @@ namespace Postopia
                     break;
             }
         }
-        Rect ButtonRect(int i) => page==Page.Home ? rows[i] :
+        Rect ButtonRect(int i) => page==Page.Home ? (i<4 ? rows[i] : ExitRect) :
             page==Page.Help || page==Page.Credits ? new Rect(537,696,598,80) :
             Count==4 ? new Rect(537,392+98*i,598,80) : new Rect(537,472+104*i,598,83);
 
@@ -325,7 +335,7 @@ namespace Postopia
                         "THIEVES: click to stone, E to tongue grab, run to Garage.",
                         "WASD move     SPACE jump     G throw     M map",
                         "TAB inventory     hold Q laptop     ESC pause",
-                        "MARA VISION: thieves see postmen through walls.",
+                        "Hold F: check a bottle for fakes.",
                         "COWBOYS: A, D or SPACE as it lights up." };
                     for(int i=0;i<help.Length;i++) Label(new Rect(478,386+48*i,716,44),help[i],24,i<2?(i==0?Blue:Pink):Ink);
                     break;
@@ -333,6 +343,7 @@ namespace Postopia
                     title="CREDITS"; note="Made by";
                     Label(new Rect(478,420,716,80),"MARYAM NOKOHAN",54,Blue);
                     Label(new Rect(478,540,716,80),"REZA NAMVARAN",54,Pink);
+                    Label(new Rect(478,620,716,60),"MORVETH STUDIO",40,Ink);
                     break;
                 case Page.Play:
                     title="START GAME";
@@ -414,6 +425,13 @@ namespace Postopia
             if(page==Page.Home && focus!=0)
                 GUI.DrawTexture(new Rect(-5+pull*5+625*(W+10f)/W,448,393*(W+10f)/W,398),strips[focus]);
             if(page!=Page.Home) Panel();
+            else
+            {
+                Box(new Rect(ExitRect.x+8,ExitRect.y+8,ExitRect.width,ExitRect.height),Ink);
+                Box(ExitRect,Ink);
+                Box(new Rect(ExitRect.x+5,ExitRect.y+5,ExitRect.width-10,ExitRect.height-10),focus==4?Tape:Paper);
+                Label(ExitRect,"EXIT",44,Ink);
+            }
             GUI.EndGroup();
             DrawName(pull*5);
             GUI.matrix=previous;

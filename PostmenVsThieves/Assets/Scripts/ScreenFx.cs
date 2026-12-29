@@ -17,7 +17,7 @@ public partial class Player {
     GameObject bodyItem; int bodyItemShown; bool usingHand;
     bool Fast => Game.I && (fastUntil.Value > Game.I.Now || (IsLocal && Time.time < boostUntil));
     void Gesture(Act a) => GestureClientRpc(a); // server only
-    [ClientRpc] void GestureClientRpc(Act a) { if (Hands) Hands.Play(a); }
+    [ClientRpc] void GestureClientRpc(Act a) { if (a == Act.Catch) Sound.At("package_catch", transform.position); if (a == Act.Punch) Sound.At("tongue_punch", transform.position); if (a == Act.Pickup) Sound.At("prize_take", transform.position); if (Hands) Hands.Play(a); }
     void Flash(Color c, string words = "") { flashColour = c; flashUntilFx = Time.time + .5f; if (words != "") { big = words; bigUntil = Time.time + 1.8f; } }
 
     [ClientRpc] public void CheerClientRpc(int points) {
@@ -84,7 +84,7 @@ public partial class Player {
         trail.material = new Material(Shader.Find("Sprites/Default")); trail.time = .25f; trail.startWidth = .35f; trail.endWidth = 0;
         trail.startColor = new Color(1, .85f, .3f, .8f); trail.endColor = new Color(1, .4f, .6f, 0);
     }
-    [ClientRpc] void TongueMissClientRpc(Vector3 dir) => StartCoroutine(TongueMiss(dir.normalized));
+    [ClientRpc] void TongueMissClientRpc(Vector3 dir) { Sound.At("tongue_miss", transform.position); StartCoroutine(TongueMiss(dir.normalized)); }
     IEnumerator TongueMiss(Vector3 dir) {
         var line = TongueFx.Make();
         for (float t = 0; t < .35f; t += Time.deltaTime) {
@@ -132,7 +132,7 @@ public partial class Player {
         }
         if (!cam) return;
         bool fast = Fast;
-        if (fast && !wasFast) Flash(new Color(.2f, .6f, 1), "SPEED BOOST!");
+        if (fast && !wasFast) { Sound.Play("speed_boost"); Flash(new Color(.2f, .6f, 1), "SPEED BOOST!"); }
         wasFast = fast;
         float fov = fast ? 80 + Mathf.Sin(Time.time * 18) : Lunging ? 74 : 60;
         cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, fov, 1 - Mathf.Exp(-7 * Time.deltaTime));

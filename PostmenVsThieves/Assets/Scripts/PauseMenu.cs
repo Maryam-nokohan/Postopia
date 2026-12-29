@@ -8,7 +8,7 @@ public partial class Player {
     }
     void SetPause(bool on) {
         if (paused == on) return;
-        paused = on; pauseSettings = false; quitArmed = 0;
+        paused = on; pauseSettings = false; quitArmed = 0; Sound.Play(on ? "pause_open" : "pause_close");
         Cursor.lockState = on ? CursorLockMode.None : CursorLockMode.Locked;
     }
     // you stand still, but you still fall
@@ -35,7 +35,9 @@ public partial class Player {
             if (PostArt.Button(new Rect(626, 428, 200, 84), "-", 52)) Sensitivity -= .25f;
             if (PostArt.Button(new Rect(846, 428, 200, 84), "+", 52)) Sensitivity += .25f;
             if (PostArt.Button(Row(2), "FULL SCREEN   " + (Screen.fullScreen ? "ON" : "OFF"), 32)) Screen.fullScreen = !Screen.fullScreen;
-            if (PostArt.Button(Row(3), "BACK")) pauseSettings = false;
+            if (PostArt.Button(new Rect(626, 644, 200, 84), $"MUSIC {Sound.MusicVolume * 100:0}", 26)) Sound.MusicVolume = Sound.MusicVolume > .99f ? 0 : Sound.MusicVolume + .2f;
+            if (PostArt.Button(new Rect(846, 644, 200, 84), $"SOUND {Sound.SfxVolume * 100:0}", 26)) Sound.SfxVolume = Sound.SfxVolume > .99f ? 0 : Sound.SfxVolume + .2f;
+            if (PostArt.Button(Row(4), "BACK")) pauseSettings = false;
         } else {
             if (PostArt.Button(Row(0), "RESUME")) SetPause(false);
             if (PostArt.Button(Row(1), "SETTINGS")) pauseSettings = true;
@@ -46,6 +48,6 @@ public partial class Player {
                 else quitArmed = Time.unscaledTime + 3;
             }
         }
-        PostArt.Barcode(new Rect(716, 786, 240, 26));
+        if (!pauseSettings) PostArt.Barcode(new Rect(716, 786, 240, 26));
     }
 }
