@@ -5,7 +5,7 @@ public static class Brands {
     public const string Drink = "MARE DRINK";
     static readonly string[] names = { "", "SMOKE BOMB CHIPS", "STICKY GUM", "FAKE MARE", "SIGNAL JAMMER", "SHIELD GUM", "EMERGENCY BOOST", "LAPTOP", "MAGNETIC SHOES" };
     static readonly string[] hints = { "", "open for a smoke cloud", "chew, then drop a sticky patch", "leave a decoy bottle", "jam the postmen's signal",
-        "chew and blow a protective bubble", "drink to run faster", "hold Q to un-hack", "walk up walls" };
+        "chew and blow a protective bubble", "drink to run faster", "hold Q to un-hack", "walk on a wall, one use" };
     public static string Name(Item i) => names[(int)i];
     public static string Hint(Item i) => hints[(int)i];
     public static Color Tint(Item i) => i == Item.Chips ? new Color(1, .6f, .1f) : i == Item.StickyGum ? new Color(.3f, .9f, .5f) : i == Item.FakeMare ? new Color(.8f, .3f, .9f)

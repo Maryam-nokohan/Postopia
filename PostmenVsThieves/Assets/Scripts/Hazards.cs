@@ -30,7 +30,7 @@ public partial class Player {
             if (Vector3.Distance(Ground(transform.position), gum[i]) < 1.1f) {
                 stickyUntil.Value = g.Now + 4; TellClientRpc("Yuck! Stuck in sticky gum!"); GumClientRpc(gum[i], false); gum.RemoveAt(i);
             }
-        bool hunted = g.running.Value && carrying.Value && transform.position.z < DowntownEdge && transform.position.y > -5;
+        bool hunted = g.running.Value && carrying.Value && (struggle.Value || transform.position.z < DowntownEdge) && transform.position.y > -5;
         if (!hunted) { CancelStruggle(); posse.Value = false; if (!g.running.Value) { warnUntil = 0; gum.Clear(); dizzyUntil.Value = stickyUntil.Value = fastUntil.Value = 0; item.Value = 0; } return; }
         if (struggle.Value) { StruggleServerTick(g); return; }
         if (!posse.Value) {

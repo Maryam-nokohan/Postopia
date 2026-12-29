@@ -11,12 +11,15 @@ public partial class Player {
     }
     void ReadInput() {
         usePressed = false;
-        if (!mapOpen && Input.GetMouseButtonDown(0)) {
+        if (Input.GetKeyDown(KeyCode.Escape)) {
+            if (bagOpen) SetBag(false); else if (mapOpen) SetMap(false); else if (!intro) SetPause(!paused);
+        }
+        if (paused) { grabPressed = passPressed = jumpPressed = startPressed = false; stick = Vector2.zero; return; }
+        if (!mapOpen && !bagOpen && Input.GetMouseButtonDown(0)) {
             if (Cursor.lockState == CursorLockMode.Locked) usePressed = true;
             else if (OverMinimap) SetMap(true);
             else Cursor.lockState = CursorLockMode.Locked;
         }
-        if (Input.GetKeyDown(KeyCode.Escape)) { if (mapOpen) SetMap(false); else Cursor.lockState = CursorLockMode.None; }
         grabPressed = Input.GetKeyDown(KeyCode.E);
         passPressed = Input.GetKeyDown(KeyCode.G);
         jumpPressed = Input.GetKeyDown(KeyCode.Space);
@@ -26,8 +29,8 @@ public partial class Player {
     }
     void Look() {
         if (Cursor.lockState != CursorLockMode.Locked) return;
-        transform.Rotate(0, Input.GetAxis("Mouse X") * 2, 0);
-        pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * 2, -80, 80);
+        transform.Rotate(0, Input.GetAxis("Mouse X") * Sensitivity, 0);
+        pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * Sensitivity, -80, 80);
         cam.transform.localEulerAngles = new Vector3(pitch, 0, 0);
     }
 }

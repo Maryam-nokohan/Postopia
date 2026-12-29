@@ -76,6 +76,7 @@ public partial class Player {
     void OnGUI() {
         var g = Game.I;
         if (!IsLocal || !g || !cam) return;
+        if (paused) { PauseGui(); return; }
         float s = Screen.height / 1080f, W = Screen.width / s, H = 1080, mid = W / 2;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
@@ -122,20 +123,20 @@ public partial class Player {
         StruggleResult(W);
 
         if (Time.time < msgUntil) Card(new Rect(mid - 340, 180, 680, 54), msg, Color.yellow, 24);
-        string hand = Held != Item.None ? $"{Brands.Name(Held)}\nCLICK: {Brands.Hint(Held)}"
-            : IsPostman ? "Empty hand\nwin a gadget at a claw machine" : Time.time >= stoneReady ? "SLINGSHOT\nCLICK to throw a stone" : $"Reloading {stoneReady - Time.time:0}";
+        int things = 0; foreach (var i in Owned()) things += Count(i);
+        string hand = (IsPostman ? "" : Time.time >= stoneReady ? "SLINGSHOT: CLICK\n" : $"Reloading {stoneReady - Time.time:0}\n") + $"TAB: inventory ({things})";
         var card = new Rect(mid - 210, H - 130, 420, 100);
-        Card(card, hand, Brands.Tint(Held), 22);
-        var logo = Held != Item.None ? Brands.Logo(Held) : carrying.Value ? Brands.Logo(Item.None) : null;
-        if (parcel.Value == (int)Parcel.Chips && Held == Item.None) logo = null;
+        Card(card, hand, Brands.Tint(Item.None), 22);
+        var logo = carrying.Value && parcel.Value != (int)Parcel.Chips ? Brands.Logo(Item.None) : null;
         if (logo) GUI.DrawTexture(new Rect(card.xMax + 12, card.y, 100, 100), logo, ScaleMode.ScaleToFit);
         Card(new Rect(18, H - 90, 250, 60), IsPostman ? "E: PECK LUNGE   G: throw" : "E: tongue   G: throw", team, 18);
         if (!g.running.Value) {
             int a = g.postScore.Value, b = g.thiefScore.Value;
             string result = g.endTime.Value == 0 ? "WAITING FOR PLAYERS" : a > b ? "POSTMEN WIN" : b > a ? "THIEVES WIN" : "DRAW";
             Card(new Rect(mid - 300, H / 2 - 120, 600, 90), result, team, 40);
-            Card(new Rect(mid - 300, H / 2 - 22, 600, 70), (IsServer ? "Press Enter to start" : "The host starts the match") + (brandUses > 0 ? $"\nGadgets you used: {brandUses}" : ""), team, 20);
+            Card(new Rect(mid - 300, H / 2 - 22, 600, 70), (IsServer ? "ENTER: play again    ESC: lobby" : "Waiting for the host    ESC: menu") + (brandUses > 0 ? $"\nGadgets you used: {brandUses}" : ""), team, 20);
         }
         Fill(new Rect(mid - 2, H / 2 - 9, 4, 18), Color.white); Fill(new Rect(mid - 9, H / 2 - 2, 18, 4), Color.white);
+        BagHud(mid, H);
     }
 }

@@ -19,7 +19,7 @@ public class CityBoost : MonoBehaviour {
     // sceneLoaded, not AfterSceneLoad: that one runs only for the first scene, which is the main menu
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
     static void Hook() { SceneManager.sceneLoaded -= Boot; SceneManager.sceneLoaded += Boot; }
-    static void Boot(Scene scene, LoadSceneMode mode) { if (GameObject.Find("City")) new GameObject("CityBoost").AddComponent<CityBoost>(); }
+    static void Boot(Scene scene, LoadSceneMode mode) { if (mode != LoadSceneMode.Single) return; if (GameObject.Find("City")) new GameObject("CityBoost").AddComponent<CityBoost>(); }
 
     void Start() {
         var city = GameObject.Find("City").transform;

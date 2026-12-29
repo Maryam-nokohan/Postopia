@@ -23,6 +23,8 @@ public partial class Player {
     bool struggling, cueSeen, lastGood, resultWon;       // owner
     int answered = -1; float shownGrip, flashUntil, resultUntil;
     GameObject tug;
+    Vector3 yank; float yankReady;       // owner: the dodge you make while pulling
+    const float YankSpeed = 9, StruggleWalk = .5f, CowboyReach = 1.4f;
 
     // ---------- server ----------
     void StartStruggle(Game g, int cowboy) {
@@ -35,6 +37,9 @@ public partial class Player {
     void StruggleServerTick(Game g) {
         // a chip smoke that was already on its way knocks him off
         if (g.Now < stunUntil[thiefIndex.Value]) { EndStruggle(g, true); return; }
+        // he hangs on, so he is dragged wherever you move
+        var away = Cow(thiefIndex.Value).Value - transform.position; away.y = 0;
+        if (away.sqrMagnitude > .01f) Cow(thiefIndex.Value).Value = Ground(transform.position + away.normalized * CowboyReach);
         if (cue.Value < 0 && g.Now < nextCueAt) return;
         if (cue.Value < 0) {
             cue.Value = ++cueNumber * 3 + Random.Range(0, 3);
@@ -106,12 +111,21 @@ public partial class Player {
 
     void StruggleUpdate() {
         if (!struggling) BeginStruggleView();
-        // both hands are busy: no walking, gadgets or laptop
+        // both hands are busy: no gadgets or laptop, but your legs are free
         usePressed = false; laptopOut = false; laptopTime = 0; examine = 0;
         if (laptop) laptop.gameObject.SetActive(false);
         can.SetActive(false); sling.SetActive(false); if (heldItem) heldItem.SetActive(false);
-        vy = cc.isGrounded ? -2 : vy - gravity * Time.deltaTime;
-        cc.Move(Vector3.up * vy * Time.deltaTime);
+        // A / D side-step, SPACE jumps, W / S walk
+        if (cc.isGrounded && vy < 0) vy = -2;
+        if (Time.time >= yankReady) {
+            if (Input.GetKeyDown(KeyCode.A) || Input.GetKeyDown(KeyCode.LeftArrow)) { yank = -transform.right * YankSpeed; yankReady = Time.time + .25f; }
+            else if (Input.GetKeyDown(KeyCode.D) || Input.GetKeyDown(KeyCode.RightArrow)) { yank = transform.right * YankSpeed; yankReady = Time.time + .25f; }
+        }
+        if (jumpPressed && cc.isGrounded) vy = jump * .8f;
+        vy -= gravity * Time.deltaTime;
+        var walk = Vector3.ClampMagnitude(transform.right * stick.x + transform.forward * stick.y, 1) * speed * StruggleWalk;
+        cc.Move((walk + yank + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
+        yank *= Mathf.Exp(-7 * Time.deltaTime);
 
         // turn to face the cowboy
         var to = Cow(thiefIndex.Value).Value - transform.position; to.y = 0;
@@ -136,6 +150,7 @@ public partial class Player {
     }
     void BeginStruggleView() {
         struggling = true; cueSeen = false; answered = -1; shownGrip = .5f; flashUntil = resultUntil = 0;
+        yank = Vector3.zero;
         if (mapOpen) SetMap(false);
         // the drink, with the cowboy's hands pulling on the far side
         tug = new GameObject("TugOfWar"); tug.transform.SetParent(cam.transform, false);
@@ -182,7 +197,7 @@ public partial class Player {
         if (flash) { var edge = lastGood ? mine : foe; edge.a = (flashUntil - Time.time) * 1.6f; Box(new Rect(0, 0, W, H), edge, 0, 14); }
 
         Words(new Rect(mid - 450, 84, 900, 70), "PACKAGE STRUGGLE", 56, gold);
-        Words(new Rect(mid - 450, 150, 900, 36), $"A cowboy grabbed your {ParcelName(parcel.Value)}. Pull it back!", 24, Color.white);
+        Words(new Rect(mid - 450, 150, 900, 36), $"A cowboy grabbed your {ParcelName(parcel.Value)}. Dodge to yank it back!", 24, Color.white);
 
         // tug-of-war bar
         var bar = new Rect(mid - 400, H - 370, 800, 34);
@@ -224,7 +239,7 @@ public partial class Player {
         if (!cueSeen) {
             Box(new Rect(mid - 330, H / 2 - 150, 660, 100), panel, 20);
             Words(new Rect(mid - 320, H / 2 - 146, 640, 52), "GET READY!", 40, gold);
-            Words(new Rect(mid - 320, H / 2 - 96, 640, 38), "Press the key that lights up, before its timer runs out", 21, Color.white);
+            Words(new Rect(mid - 320, H / 2 - 96, 640, 38), "Move LEFT, RIGHT or JUMP as it lights up", 21, Color.white);
         } else {
             double secs = System.Math.Max(0, fightEnd.Value - Game.I.Now);
             Words(new Rect(mid - 200, 188, 400, 34), $"{secs:0.0} s", 24, secs < 3 ? foe : Color.white);

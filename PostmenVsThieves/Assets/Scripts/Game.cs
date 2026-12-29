@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 // Server-authoritative match rules.
-public class Game : NetworkBehaviour {
+public partial class Game : NetworkBehaviour {
     public static Game I;
     public float matchSeconds = 300;
     public const float RushSeconds = 60; // last minute: every score counts double
@@ -29,8 +29,9 @@ public class Game : NetworkBehaviour {
         Destroy(portal.GetComponent<Collider>());
         portal.transform.localScale = new Vector3(3, .05f, 3);
         portal.GetComponent<Renderer>().material.color = Color.magenta;
+        LobbySpawn();
     }
-    public override void OnNetworkDespawn() { Arena.Apply(false); Destroy(portal); I = null; }
+    public override void OnNetworkDespawn() { LobbyDespawn(); Arena.Apply(false); Destroy(portal); I = null; }
     public void StartMatch() {
         postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; phoneReady.Value = 0; deliveries.Value = 0; target.Value = Arena.NextDelivery();
         endTime.Value = Now + matchSeconds + Intro; running.Value = true;

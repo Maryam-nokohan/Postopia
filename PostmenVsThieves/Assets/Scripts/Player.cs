@@ -8,11 +8,12 @@ public partial class Player : NetworkBehaviour {
     public NetworkVariable<bool> leaking = new(), plugged = new(); // kept for the Game and frog scripts
     public NetworkVariable<int> sips = new();
     public bool climbing;
-    public bool IsPostman => IsBot ? botPostman : GameMode.Single ? GameMode.HumanPostman : OwnerClientId % 2 == 0;
+    public NetworkVariable<int> team = new(), slot = new(); // chosen in the lobby
+    public bool IsPostman => team.Value == 0;
     public Item Held => (Item)item.Value;
     public bool Dizzy => Game.I && dizzyUntil.Value > Game.I.Now;
     CharacterController cc; Camera cam; GameObject box, menuCamera, can, heldItem, sling;
-    float vy, pitch, portalLock, boostUntil, ladderUntil, stoneReady, msgUntil; int shownItem = -1, brandUses;
+    float vy, pitch, portalLock, boostUntil, ladderUntil, stoneReady, msgUntil; int brandUses;
     bool intro, wasRunning; Transform pending; string msg = "";
 
     void OnTriggerStay(Collider c) {
@@ -54,14 +55,21 @@ public partial class Player : NetworkBehaviour {
         Teleport(Spawn);
     }
     public override void OnNetworkDespawn() {
+        if (looseProp) Destroy(looseProp);
+        if (looseBeam) Destroy(looseBeam.gameObject);
+        if (tongue) Destroy(tongue.gameObject);
         if (!IsLocal) return;
+        foreach (var o in blobs.Values) if (o) Destroy(o);
+        foreach (var o in fakeProps.Values) if (o) Destroy(o);
+        blobs.Clear(); fakeProps.Clear();
         Cursor.lockState = CursorLockMode.None;
         if (menuCamera) menuCamera.SetActive(true);
     }
-    Vector3 Spawn => Game.Mark(IsPostman ? "PostSpawn" : "ThiefSpawn") + Vector3.right * (IsBot ? botSlot : (int)(OwnerClientId / 2)) * 1.5f;
-    void Teleport(Vector3 p) { cc.enabled = false; transform.position = p + Vector3.up * 1.2f; cc.enabled = true; vy = 0; }
+    Vector3 Spawn => Game.Mark(IsPostman ? "PostSpawn" : "ThiefSpawn") + Vector3.right * slot.Value * 1.5f;
+    void Teleport(Vector3 p) { EndWallWalk(Vector3.zero, true); cc.enabled = false; transform.position = p + Vector3.up * 1.2f; cc.enabled = true; vy = 0; }
     [ClientRpc] public void RespawnClientRpc() {
         if (!IsOwner) return;
+        SetPause(false); shoesArmed = false; SetBag(false);
         stoneReady = boostUntil = laptopReady = 0; pending = null; brandUses = 0;
         Teleport(Spawn);
     }
@@ -81,11 +89,14 @@ public partial class Player : NetworkBehaviour {
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
         ReadInput();
+        if (paused) { PausedIdle(); return; }
+        if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
         if (struggle.Value) { StruggleUpdate(); return; }
         EndStruggleView();
         if (InTongueFight) { TongueUpdate(); return; }
         EndTongueView();
         GadgetUpdate();
+        BagUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
         if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? "Fetch a package at the Post Office!" : "Stone a postman, then tongue their package!"); }
         wasRunning = g.running.Value;
@@ -97,25 +108,17 @@ public partial class Player : NetworkBehaviour {
         if (grabPressed && !ClawUse()) { if (IsPostman) LungeServerRpc(aimDir); else TongueServerRpc(aimDir); }
         if (passPressed && carrying.Value) PassServerRpc(aimDir);
         if (usePressed) {
-            if (Held != Item.None) { brandUses++; Say($"{Brands.Name(Held)}: {Brands.Hint(Held)}"); UseItemServerRpc(aimDir); }
-            else if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 3.5f; StoneServerRpc(aimFrom, aimDir); }
+            if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 3.5f; StoneServerRpc(aimFrom, aimDir); }
         }
     }
     void ShowHands() {
         ShowParcel();
         sling.SetActive(!IsPostman && Held == Item.None);
         if (!Visual.Ready) return;
-        if (Visual.Stork && heldItem) heldItem.SetActive(ShowsItem && !usingHand); // the box or the laptop needs both hands
-        if (shownItem == item.Value) return;
-        shownItem = item.Value;
-        if (heldItem) Destroy(heldItem);
-        if (Held != Item.None && !(HasGadgetArms && FrogGadgets.Has(Held))) {
-            heldItem = Model(Held.ToString(), offHand, new Vector3(0, -.08f, 0), 1);
-            if (Visual.Stork) { Visual.Stork.HoldItem(heldItem); heldItem.SetActive(ShowsItem); }
-        }
     }
     void Move() {
-        Look();
+        if (WallWalk()) return;
+        Look(); SettleCamera();
         var forward = transform.forward;
         var dir = Vector3.ClampMagnitude(Vector3.Cross(Vector3.up, forward) * stick.x + forward * stick.y, 1);
         float v = speed;
@@ -127,7 +130,6 @@ public partial class Player : NetworkBehaviour {
         if (jumpPressed && cc.isGrounded && stickyUntil.Value <= Game.I.Now) vy = jump; // no jumping while stuck in gum
         vy -= gravity * Time.deltaTime;
         if (Time.time < ladderUntil && stick.y > .2f) vy = 4; // walk into a ladder to climb it
-        Climb();
         if (laptopOut) v *= .35f;
         LungeSteer(ref dir, ref v);
         cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));

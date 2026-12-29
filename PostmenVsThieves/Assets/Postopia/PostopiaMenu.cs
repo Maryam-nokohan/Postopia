@@ -16,7 +16,7 @@ namespace Postopia
         {
             get { string n=PlayerPrefs.GetString("Postopia.Name").Trim(); return n.Length>0 ? n : "PLAYER"; }
         }
-        enum Page { Home, Crew, Loadout, Settings, Run, Score, Missing, Play, Solo, Multi, Join, Name }
+        enum Page { Home, Crew, Loadout, Settings, Run, Score, Missing, Play, Solo, Multi, Join, Name, Help, Credits }
         Page page;
         const int W = 1672, H = 941;
         readonly Rect[] rows = {
@@ -37,10 +37,10 @@ namespace Postopia
             Paper = new Color32(255,244,226,255), Tape = new Color32(249,248,10,255),
             Blue = new Color32(21,84,206,255), Pink = new Color32(243,36,99,255);
         static readonly Color32 Badge = new Color32(10,10,10,255);
-        Color Team => IsThief ? Pink : Blue;
+        Color Team => Blue;
         int Count => page == Page.Home || page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
                      page == Page.Run || page == Page.Score || page == Page.Join ? 2 :
-                     page == Page.Missing || page == Page.Name ? 1 : 3;
+                     page == Page.Missing || page == Page.Name || page == Page.Help || page == Page.Credits ? 1 : 3;
         float Scale => Mathf.Min(Screen.width/(float)W, Screen.height/(float)H);
         Vector2 Origin => new Vector2((Screen.width-W*Scale)/2,(Screen.height-H*Scale)/2);
         float Clock => Time.unscaledTime;
@@ -145,7 +145,6 @@ namespace Postopia
         {
             if(!Application.CanStreamedLevelBeLoaded(gameScene)) { Show(Page.Missing); return; }
             GameMode.Notice=null;
-            GameMode.HumanPostman=!IsThief;
             GameMode.Next=launch;
             SceneManager.LoadScene(gameScene);
         }
@@ -162,8 +161,7 @@ namespace Postopia
             if(page==Page.Home)
             {
                 if(focus==0 && string.IsNullOrWhiteSpace(gameScene)) StampRush();
-                else if(focus==0) Show(Page.Play);
-                else Show((Page)focus);
+                else Show(focus==0 ? Page.Play : focus==1 ? Page.Help : focus==2 ? Page.Credits : Page.Settings);
                 return;
             }
             if(focus==Count-1) { Back(); return; }
@@ -176,7 +174,7 @@ namespace Postopia
                     else if(focus==1) Save("Still",still=!still);
                     else Show(Page.Name);
                     break;
-                case Page.Play: Show(focus==0 ? Page.Solo : Page.Multi); break;
+                case Page.Play: if(focus==0) Enter(Launch.Single); else Show(Page.Multi); break;
                 case Page.Solo:
                     if(focus==0) Enter(Launch.Single);
                     else if(focus==1) GameMode.TeamSize=GameMode.TeamSize%4+1;
@@ -205,6 +203,7 @@ namespace Postopia
             }
         }
         Rect ButtonRect(int i) => page==Page.Home ? rows[i] :
+            page==Page.Help || page==Page.Credits ? new Rect(537,696,598,80) :
             Count==4 ? new Rect(537,392+98*i,598,80) : new Rect(537,472+104*i,598,83);
 
         static string Typed(string text,Event e)
@@ -299,7 +298,7 @@ namespace Postopia
             Box(new Rect(464,120,744,724),Ink);
             Box(new Rect(472,128,728,708),Paper);
             Box(new Rect(472,128,728,61),Team);
-            Label(new Rect(472,128,728,61),"POSTOPIA    /    " + (IsThief?"THIEVES":"POSTMEN"),27,Color.white);
+            Label(new Rect(472,128,728,61),"POSTOPIA",27,Color.white);
             for(int i=0;i<30;i++) Box(new Rect(495+23*i,794,12,4),Ink);
             string title="",note="",a="",b="",c="";
             string map="MAP    "+(GameMode.SmallMap?"SMALL (NO DOWNTOWN)":"FULL CITY");
@@ -319,6 +318,22 @@ namespace Postopia
                     a="MENU SOUND    "+(quiet?"OFF":"ON");
                     b="MENU MOTION    "+(still?"OFF":"ON");
                     c="NAME    "+PlayerName; break;
+                case Page.Help:
+                    title="HELP"; note="Postmen deliver parcels. Thieves steal them.";
+                    string[] help={
+                        "POSTMEN: Post Office, then green beacon. E pecks it back.",
+                        "THIEVES: click to stone, E to tongue grab, run to Garage.",
+                        "WASD move     SPACE jump     G throw     M map",
+                        "TAB inventory     hold Q laptop     ESC pause",
+                        "Hold F: check a bottle for fakes.",
+                        "COWBOYS: A, D or SPACE as it lights up." };
+                    for(int i=0;i<help.Length;i++) Label(new Rect(478,386+48*i,716,44),help[i],24,i<2?(i==0?Blue:Pink):Ink);
+                    break;
+                case Page.Credits:
+                    title="CREDITS"; note="Made by";
+                    Label(new Rect(478,420,716,80),"MARYAM NOKOHAN",54,Blue);
+                    Label(new Rect(478,540,716,80),"REZA NAMVARAN",54,Pink);
+                    break;
                 case Page.Play:
                     title="START GAME";
                     note=string.IsNullOrEmpty(GameMode.Notice) ? "F10 during a match brings you back here." : GameMode.Notice;
@@ -327,7 +342,7 @@ namespace Postopia
                     title="SINGLE PLAYER"; note="You play for the "+(IsThief?"THIEVES":"POSTMEN")+". Switch in CREW.";
                     a="START"; b="PLAYERS PER TEAM    "+GameMode.TeamSize; c=map; break;
                 case Page.Multi:
-                    title="MULTIPLAYER"; note="Teams are set by join order. The host picks the map.";
+                    title="MULTIPLAYER"; note="Pick your side in the crew lobby.";
                     a="HOST"; b="JOIN"; c=map; break;
                 case Page.Name:
                     title="YOUR NAME"; note="Type a name, up to 12 characters.";

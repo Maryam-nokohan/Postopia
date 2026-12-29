@@ -11,9 +11,9 @@ public partial class Player {
     const float LaptopCooldown = 60, PhoneCooldown = 75;    // seconds
     int plays; float laptopTime, laptopReady; Transform laptop, lid; bool laptopOut;
     public NetworkVariable<int> credits = new(StartCredits);
-    public NetworkVariable<bool> shoes = new();
+    public NetworkVariable<long> bag = new(); // inventory: 8 bits of count per item
     public NetworkVariable<double> trackUntil = new();
-    double payAt; bool usingItem, onWall; float examine; GameObject shield;
+    double payAt; bool usingItem, hadShoes, bagOpen; float examine; GameObject shield;
     static int nextFake;
     static readonly Dictionary<int, Vector3> fakes = new();          // server
     static readonly Dictionary<int, GameObject> fakeProps = new();   // every player
@@ -33,6 +33,55 @@ public partial class Player {
         return o;
     }
 
+    // ---------- inventory: TAB ----------
+    int Count(Item i) => (int)((bag.Value >> (8 * ((int)i - 1))) & 255);
+    void Change(Item i, int by) {
+        int shift = 8 * ((int)i - 1), n = Mathf.Clamp(Count(i) + by, 0, 99);
+        bag.Value = (bag.Value & ~(255L << shift)) | ((long)n << shift);
+    }
+    List<Item> Owned() {
+        var list = new List<Item>();
+        foreach (Item i in System.Enum.GetValues(typeof(Item))) if (i != Item.None && Count(i) > 0) list.Add(i);
+        return list;
+    }
+    void SetBag(bool open) {
+        if (bagOpen == open) return;
+        bagOpen = open;
+        Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
+    }
+    void BagUpdate() {
+        if (mapOpen) { bagOpen = false; return; }
+        if (Input.GetKeyDown(KeyCode.Tab)) SetBag(!bagOpen);
+        if (!bagOpen) return;
+        var list = Owned();
+        for (int i = 0; i < list.Count; i++)
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { UseFromBag(list[i]); return; }
+    }
+    void UseFromBag(Item i) {
+        SetBag(false);
+        if (!Game.I.running.Value) return;
+        if (i == Item.Shoes) {
+            if (shoesArmed || onWall) Say("Your shoes are already on.");
+            else UseShoesServerRpc();
+        } else if (item.Value != 0) Say("Still using the last one...");
+        else { brandUses++; Say($"{Brands.Name(i)}: {Brands.Hint(i)}"); UseItemServerRpc(i, aimDir); }
+    }
+    void BagHud(float mid, float H) {
+        if (!bagOpen) return;
+        var list = Owned();
+        float h = 110 + Mathf.Max(1, list.Count) * 68, top = H / 2 - h / 2;
+        Box(new Rect(mid - 300, top, 600, h), new Color(.06f, .04f, .11f, .95f), 24);
+        Words(new Rect(mid - 280, top + 14, 560, 44), "INVENTORY", 34, Color.white);
+        if (list.Count == 0) Words(new Rect(mid - 280, top + 76, 560, 50), "Empty. Buy something first.", 24, Color.gray);
+        for (int i = 0; i < list.Count; i++) {
+            var r = new Rect(mid - 270, top + 76 + i * 68, 540, 58);
+            Box(r, new Color(1, 1, 1, .1f), 12); Box(r, Brands.Tint(list[i]), 12, 3);
+            Words(r, $"{i + 1}.  {Brands.Name(list[i])}   x{Count(list[i])}", 24, Color.white);
+            if (GUI.Button(r, GUIContent.none, GUIStyle.none)) UseFromBag(list[i]);
+        }
+        Words(new Rect(mid - 280, top + h - 30, 560, 26), "Click or press the number. TAB closes.", 18, Color.gray);
+    }
+
     // ---------- gadget machines ----------
     bool MyMachine(ClawStation s) => s && s.thieves != IsPostman;
     bool ClawUse() {
@@ -50,14 +99,15 @@ public partial class Player {
         if (!g.running.Value || i < 0 || i >= all.Length || !MyMachine(all[i]) || !all[i].InReach(transform.position)) return;
         var s = all[i];
         if (g.Now < s.busyUntil) { TellClientRpc("This machine is in use."); return; }
-        if (item.Value != 0 || usingItem) { TellClientRpc("Use your gadget first."); return; }
         if (credits.Value < s.Price) { TellClientRpc($"You need {s.Price} credits."); return; }
         var pool = IsPostman ? new List<Item> { Item.BubbleGum, Item.EnergyDrink }
                              : new List<Item> { Item.Chips, Item.StickyGum, Item.FakeMare, Item.Phone };
         if (!IsPostman && !PhoneReady) pool.Remove(Item.Phone);
         var won = pool[Random.Range(0, pool.Count)];
-        // shoes: a coin flip on your first try, certain on your second
-        if (!shoes.Value && (plays > 0 || Random.value < .5f)) won = Item.Shoes;
+        // first pair: a coin flip on your first try, certain on your second. After that they are a normal prize
+        if (hadShoes) pool.Add(Item.Shoes);
+        if (!hadShoes && (plays > 0 || Random.value < .5f)) won = Item.Shoes;
+        if (won == Item.Shoes) hadShoes = true;
         plays++;
         s.prize = won; s.buyer = NetworkObjectId; s.busyUntil = g.Now + 25;
         credits.Value -= s.Price;
@@ -69,10 +119,8 @@ public partial class Player {
         if (i < 0 || i >= all.Length) return;
         var s = all[i];
         if (s.buyer != NetworkObjectId || s.prize == Item.None || !s.InReach(transform.position)) return;
-        if (s.prize == Item.Shoes) shoes.Value = true;
-        else if (item.Value == 0) item.Value = (int)s.prize;
-        else { TellClientRpc("Your hand is full."); return; }
-        TellClientRpc($"You got {Brands.Name(s.prize)}: {Brands.Hint(s.prize)}");
+        Change(s.prize, 1);
+        TellClientRpc($"{Brands.Name(s.prize)} added. Press TAB to use it.");
         s.prize = Item.None; s.busyUntil = 0;
         TakenClientRpc(i);
     }
@@ -124,21 +172,29 @@ public partial class Player {
     static float UseTime(Item i) => i == Item.Chips ? 1.4f : i == Item.StickyGum ? 2.9f : i == Item.FakeMare ? 1.6f
         : i == Item.Phone ? 1.5f : i == Item.BubbleGum ? 2 : i == Item.EnergyDrink ? 1.5f : .9f;
     bool HasGadgetArms => cam && cam.GetComponentInChildren<FrogGadgets>();
-    [ServerRpc] void UseItemServerRpc(Vector3 aim) {
-        var used = Held;
-        if (used == Item.None || usingItem || !Game.I.running.Value) return;
+    [ServerRpc] void UseShoesServerRpc() {
+        if (!Game.I.running.Value || Count(Item.Shoes) < 1) return;
+        Change(Item.Shoes, -1);
+        ArmShoesClientRpc();
+    }
+    [ClientRpc] void ArmShoesClientRpc() {
+        if (!IsLocal) return;
+        shoesArmed = true; Say("Shoes on! Walk into a wall.");
+    }
+    [ServerRpc] void UseItemServerRpc(Item used, Vector3 aim) {
+        if (used == Item.None || used == Item.Shoes || usingItem || !Game.I.running.Value || Count(used) < 1) return;
         if (used == Item.Phone) {
             if (!PhoneReady) { TellClientRpc(Game.I.deliveries.Value < PhoneUnlock ? $"Phone locked until the postmen make {PhoneUnlock} deliveries." : "The network is still recharging."); return; }
             Game.I.phoneReady.Value = Game.I.Now + PhoneCooldown; // shared by all thieves
         }
-        item.Value = 0;
+        Change(used, -1); item.Value = (int)used; // in the hand while it is being used
         StartCoroutine(Use(used, Vector3.ProjectOnPlane(aim, Vector3.up).normalized));
     }
     IEnumerator Use(Item used, Vector3 aim) {
         usingItem = true;
         UseClientRpc(used);
         yield return new WaitForSeconds(UseTime(used));
-        usingItem = false;
+        usingItem = false; item.Value = 0;
         var g = Game.I;
         if (!g || !g.running.Value) yield break;
         if (used == Item.Chips) { SmokeClientRpc(transform.position); StunCowboys(transform.position, aim); }
@@ -222,7 +278,7 @@ public partial class Player {
     }
     void GadgetServerTick(Game g) {
         if (!g.running.Value) {
-            credits.Value = StartCredits; shoes.Value = false; usingItem = false; plays = 0;
+            credits.Value = StartCredits; bag.Value = 0; item.Value = 0; hadShoes = false; usingItem = false; plays = 0;
             shieldUntil.Value = trackUntil.Value = 0; payAt = 0;
             foreach (var id in new List<int>(fakes.Keys)) { fakes.Remove(id); FakeClientRpc(id, default, false); }
             return;
@@ -275,15 +331,64 @@ public partial class Player {
         }
         if (IsPostman && LookedAtBottle() != 0) prompt = examine > 0 ? $"Inspecting... {examine / 1.5f * 100:0}%" : "Hold F: inspect the bottle";
         if (prompt != null) Card(new Rect(mid - 230, H / 2 + 40, 460, 48), prompt, Color.white, 22);
-        if (shoes.Value) Card(new Rect(mid + 225, H - 90, 320, 60), "MAGNETIC SHOES\nwalk into a wall to climb", Brands.Tint(Item.Shoes), 17);
+        if (shoesArmed || onWall) Card(new Rect(mid + 225, H - 90, 320, 60), onWall ? $"WALL WALK {Mathf.Max(0, wallUntil - Time.time):0} s\nSPACE: jump off" : "SHOES ON\nwalk into a wall", Brands.Tint(Item.Shoes), 17);
     }
-    // magnetic shoes: keep walking into a wall to go up it
-    void Climb() {
-        bool wall = shoes.Value && stick.y > .2f
-            && Physics.Raycast(transform.position + Vector3.down * .6f, transform.forward, out var hit, 1, ~(1 << 2), QueryTriggerInteraction.Ignore)
-            && Mathf.Abs(hit.normal.y) < .3f && hit.collider.name != "Edge" && !hit.collider.GetComponentInParent<Player>();
-        if (wall) vy = 4.5f;
-        else if (onWall && stick.y > .2f) vy = 5; // hop over the top
-        onWall = wall;
+    // ---------- magnetic shoes: walk ON a wall, one use ----------
+    const float WallTime = 8, WallEye = .9f;
+    bool shoesArmed, onWall; float wallUntil, camEase = 1;
+    Vector3 wallNormal, heading; Quaternion camFrom;
+
+    bool FindWall(Vector3 dir, float reach, out RaycastHit hit) =>
+        Physics.Raycast(transform.position, dir, out hit, reach, ~(1 << 2), QueryTriggerInteraction.Ignore)
+        && Mathf.Abs(hit.normal.y) < .3f && hit.collider.name != "Edge"
+        && !hit.collider.GetComponentInParent<Player>() && !hit.collider.GetComponentInParent<Mover>();
+    void EaseCamera() { camFrom = cam.transform.rotation; camEase = 0; }
+
+    // true while the wall is your floor: it replaces normal looking and walking
+    bool WallWalk() {
+        if (!onWall) {
+            if (!shoesArmed || Dizzy || !Game.I.running.Value || stick.y <= .2f || !FindWall(transform.forward, 1.2f, out var front)) return false;
+            wallNormal = Vector3.ProjectOnPlane(front.normal, Vector3.up).normalized; heading = Vector3.up;
+            EaseCamera(); shoesArmed = false; onWall = climbing = true; wallUntil = Time.time + WallTime;
+            pitch = 0; vy = 0; knock = Vector3.zero;
+            cc.Move(Vector3.up * .6f);
+        }
+        if (jumpPressed) { EndWallWalk(wallNormal * 9 + Vector3.up * 6, true); return false; }
+        if (Dizzy || Lunging || !Game.I.running.Value || Time.time > wallUntil) { EndWallWalk(wallNormal * 3, true); return false; }
+        if (!FindWall(-wallNormal, 1.4f, out _)) { EndWallWalk(-wallNormal * 8 + Vector3.up * 7, false); return false; } // over the edge
+
+        if (Cursor.lockState == CursorLockMode.Locked) {
+            heading = Quaternion.AngleAxis(Input.GetAxis("Mouse X") * Sensitivity, wallNormal) * heading;
+            pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * Sensitivity, -80, 80);
+        }
+        var right = Vector3.Cross(wallNormal, heading);
+        var move = Vector3.ClampMagnitude(right * stick.x + heading * stick.y, 1) * speed * ParcelSpeed;
+        cc.Move((move - wallNormal * 3) * Time.deltaTime); // the second part keeps your feet on the wall
+        // walked back down to the street
+        if (move.y < -1 && Physics.Raycast(transform.position, Vector3.down, 1.3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) { EndWallWalk(Vector3.zero, true); return false; }
+
+        var upright = Quaternion.LookRotation(heading, wallNormal);
+        transform.rotation = upright; // so other players see you sideways too
+        camEase = Mathf.MoveTowards(camEase, 1, Time.deltaTime * 4);
+        cam.transform.position = transform.position + wallNormal * WallEye;
+        cam.transform.rotation = Quaternion.Slerp(camFrom, upright * Quaternion.Euler(pitch, 0, 0), Mathf.SmoothStep(0, 1, camEase));
+        return true;
+    }
+    void EndWallWalk(Vector3 push, bool faceOut) {
+        if (!onWall) return;
+        EaseCamera(); onWall = climbing = false;
+        var face = Vector3.ProjectOnPlane(heading, Vector3.up);
+        if (face.magnitude < .7f) face = faceOut ? wallNormal : -wallNormal;
+        transform.rotation = Quaternion.LookRotation(face.normalized);
+        cam.transform.localPosition = Vector3.up * .7f;
+        pitch = 0; cam.transform.localEulerAngles = Vector3.zero;
+        vy = push.y; knock = new Vector3(push.x, 0, push.z);
+    }
+    // swings the view back smoothly after leaving a wall
+    void SettleCamera() {
+        if (camEase >= 1) return;
+        camEase = Mathf.MoveTowards(camEase, 1, Time.deltaTime * 4);
+        cam.transform.localEulerAngles = new Vector3(pitch, 0, 0);
+        cam.transform.rotation = Quaternion.Slerp(camFrom, cam.transform.rotation, Mathf.SmoothStep(0, 1, camEase));
     }
 }
