@@ -1,10 +1,11 @@
 using UnityEngine;
 // Every gadget in one place. The names must match the claw machine prize ids.
+// FakeMare is the Mara Vision drink; the id stays because the models use it.
 public enum Item { None, Chips, StickyGum, FakeMare, Phone, BubbleGum, EnergyDrink, Laptop, Shoes }
 public static class Brands {
     public const string Drink = "MARE DRINK";
-    static readonly string[] names = { "", "SMOKE BOMB CHIPS", "STICKY GUM", "FAKE MARE", "SIGNAL JAMMER", "SHIELD GUM", "EMERGENCY BOOST", "LAPTOP", "MAGNETIC SHOES" };
-    static readonly string[] hints = { "", "open for a smoke cloud", "chew, then drop a sticky patch", "leave a decoy bottle", "jam the postmen's signal",
+    static readonly string[] names = { "", "SMOKE BOMB CHIPS", "STICKY GUM", "MARA VISION", "SIGNAL JAMMER", "SHIELD GUM", "EMERGENCY BOOST", "LAPTOP", "MAGNETIC SHOES" };
+    static readonly string[] hints = { "", "open for a smoke cloud", "chew, then drop a sticky patch", "drink to see postmen through walls", "jam the postmen's signal",
         "chew and blow a protective bubble", "drink to run faster", "hold Q to un-hack", "walk on a wall, one use" };
     public static string Name(Item i) => names[(int)i];
     public static string Hint(Item i) => hints[(int)i];

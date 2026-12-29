@@ -60,8 +60,8 @@ public partial class Player : NetworkBehaviour {
         if (tongue) Destroy(tongue.gameObject);
         if (!IsLocal) return;
         foreach (var o in blobs.Values) if (o) Destroy(o);
-        foreach (var o in fakeProps.Values) if (o) Destroy(o);
-        blobs.Clear(); fakeProps.Clear();
+        EndVision();
+        blobs.Clear();
         Cursor.lockState = CursorLockMode.None;
         if (menuCamera) menuCamera.SetActive(true);
     }
@@ -88,6 +88,7 @@ public partial class Player : NetworkBehaviour {
         BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
+        VisionVisual();
         ReadInput();
         if (paused) { PausedIdle(); return; }
         if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
@@ -95,7 +96,7 @@ public partial class Player : NetworkBehaviour {
         EndStruggleView();
         if (InTongueFight) { TongueUpdate(); return; }
         EndTongueView();
-        GadgetUpdate();
+        LaptopUpdate();
         BagUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
         if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? "Fetch a package at the Post Office!" : "Stone a postman, then tongue their package!"); }

@@ -93,7 +93,7 @@ public class FrogVisual : MonoBehaviour {
             go.AddComponent<FrogGadgets>().Setup(GetComponent<Player>(), clips, cam.transform.Find("RightHand"), cam.transform.Find("LeftHand"));
         } else frog.Setup(armsIdle, armsRun, armsJump);
         go.AddComponent<HandAnim>().Setup(cam.transform, true); // hold, catch, throw...
-        foreach (var t in go.GetComponentsInChildren<Transform>()) t.gameObject.layer = ArmsLayer;
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = ArmsLayer;
         ArmsCamera();
     }
     void ArmsCamera() {
@@ -110,17 +110,26 @@ public class FrogVisual : MonoBehaviour {
 
     // the bottle in the gadget animations becomes the same can as in the package
     static void CanInHand(GameObject arms) {
-        foreach (var t in arms.GetComponentsInChildren<Transform>(true)) {
-            var f = t.name == "Item_Bottle" ? t.GetComponent<MeshFilter>() : null;
-            if (!f || !f.sharedMesh) continue;
-            var b = f.sharedMesh.bounds;
+        foreach (var r in arms.GetComponentsInChildren<Renderer>(true)) {
+            if (!r.name.StartsWith("Item_Bottle")) continue;
+            // where the bottle's mesh sits: on its own object, or on the hand bone that moves it
+            Mesh mesh; Transform on; var place = Matrix4x4.identity;
+            if (r is SkinnedMeshRenderer skin) {
+                mesh = skin.sharedMesh;
+                int bone = Mathf.Max(0, System.Array.FindIndex(skin.bones, b => b && b.name == "Prop_Item"));
+                if (!mesh || skin.bones.Length == 0) continue;
+                on = skin.bones[bone]; place = mesh.bindposes[bone];
+            } else { mesh = r.TryGetComponent<MeshFilter>(out var f) ? f.sharedMesh : null; on = r.transform; }
+            if (!mesh) continue;
+            var b = mesh.bounds; place = on.localToWorldMatrix * place;
             int up = b.size.x > b.size.y && b.size.x > b.size.z ? 0 : b.size.y > b.size.z ? 1 : 2;
             var axis = Vector3.zero; axis[up] = 1;
-            float height = t.TransformVector(axis * b.size[up]).magnitude;
-            var can = Pv.Make("CanFake", null, Vector3.zero, height);
-            can.transform.SetPositionAndRotation(t.TransformPoint(b.center), Quaternion.FromToRotation(Vector3.up, t.TransformDirection(axis)));
-            t.GetComponent<Renderer>().forceRenderingOff = true;
-            can.transform.SetParent(t, true);
+            var tall = place.MultiplyVector(axis * b.size[up]);
+            var can = Pv.Make("CanFake", null, Vector3.zero, tall.magnitude * .72f); // a can is shorter than the bottle was
+            can.name = FrogGadgets.HandCan;
+            can.transform.SetPositionAndRotation(place.MultiplyPoint3x4(b.center), Quaternion.FromToRotation(Vector3.up, tall));
+            r.forceRenderingOff = true;
+            can.transform.SetParent(on, true);
         }
     }
 

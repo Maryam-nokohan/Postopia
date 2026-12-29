@@ -112,7 +112,7 @@ public partial class Player {
     void StruggleUpdate() {
         if (!struggling) BeginStruggleView();
         // both hands are busy: no gadgets or laptop, but your legs are free
-        usePressed = false; laptopOut = false; laptopTime = 0; examine = 0;
+        usePressed = false; laptopOut = false; laptopTime = 0;
         if (laptop) laptop.gameObject.SetActive(false);
         can.SetActive(false); sling.SetActive(false); if (heldItem) heldItem.SetActive(false);
         // A / D side-step, SPACE jumps, W / S walk

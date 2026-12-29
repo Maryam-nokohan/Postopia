@@ -129,7 +129,7 @@ public partial class Player {
     void TongueUpdate() {
         var victim = tonguedBy.Value >= 0 ? this : ById(licking.Value);
         var other = tonguedBy.Value >= 0 ? ById(tonguedBy.Value) : victim;
-        tongueView = true; usePressed = false; laptopOut = false; laptopTime = 0; examine = 0;
+        tongueView = true; usePressed = false; laptopOut = false; laptopTime = 0;
         if (laptop) laptop.gameObject.SetActive(false);
         if (mapOpen) SetMap(false);
         sling.SetActive(false); if (heldItem) heldItem.SetActive(false);

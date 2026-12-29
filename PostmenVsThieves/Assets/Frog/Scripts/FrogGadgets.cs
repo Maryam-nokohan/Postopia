@@ -2,8 +2,10 @@ using System.Collections;
 using UnityEngine;
 // First-person gadget animations: take out, hold, use, put away. Sits on the frog arms.
 public class FrogGadgets : MonoBehaviour {
+    public const string HandCan = "HandCan"; // the drink can, put in place of the bottle by FrogVisual
     Animation anim; FrogAnim movement; Player player; Transform rightProp, leftSide;
     Item held = Item.None; string family; bool busy; Vector3 rightHome;
+    Transform can; Vector3 home; Quaternion homeTurn; float sip; // sip: 0 = held out, 1 = at the mouth
 
     public static bool Has(Item i) => Family(i) != null;
     static string Family(Item i) =>
@@ -20,7 +22,23 @@ public class FrogGadgets : MonoBehaviour {
             anim.AddClip(c, n);
             anim[n].wrapMode = n.EndsWith("Idle_Hold") || n.EndsWith("Loop") ? WrapMode.Loop : WrapMode.ClampForever;
         }
+        foreach (var t in GetComponentsInChildren<Transform>(true)) if (t.name == HandCan) can = t;
+        home = transform.localPosition; homeTurn = transform.localRotation;
         Show(null);
+    }
+    // drinking: the clips only hold the can out, so the arms bring it up to the mouth and tip it
+    void LateUpdate() {
+        if (sip <= 0 || !can) return;
+        transform.localPosition = home; transform.localRotation = homeTurn;
+        var eye = player.GetComponentInChildren<Camera>().transform;
+        float k = Mathf.SmoothStep(0, 1, sip);
+        transform.RotateAround(can.position, eye.right, -45 * k);
+        transform.position += (eye.TransformPoint(0, -.12f, .34f) - can.position) * k;
+    }
+    IEnumerator Sip(float to, float time) {
+        for (float from = sip, t = 0; t < time; t += Time.deltaTime) { sip = Mathf.Lerp(from, to, t / time); yield return null; }
+        sip = to;
+        if (to == 0) { transform.localPosition = home; transform.localRotation = homeTurn; }
     }
     void Show(string f) {
         foreach (var r in GetComponentsInChildren<Renderer>(true)) {
@@ -29,6 +47,7 @@ public class FrogGadgets : MonoBehaviour {
             if (f != null) foreach (var p in Prefix(f).Split('|')) on |= r.name.StartsWith(p);
             r.enabled = on;
         }
+        if (can) can.gameObject.SetActive(f == "FakeMare");
         // the gadget takes the right hand, so a carried drink moves to the left side
         if (rightProp && leftSide) rightProp.localPosition = f != null ? leftSide.localPosition : rightHome;
     }
@@ -75,8 +94,11 @@ public class FrogGadgets : MonoBehaviour {
             yield return Play("StickyGum_Deploy_Gum", 1.6f);
             yield return Play("StickyGum_Unequip", 1.4f);
         } else if (item == Item.FakeMare) {
-            yield return Play("FakeMare_Present_Bottle", 1.5f);
-            yield return Play("FakeMare_Place_or_Drop", 1.5f);
+            if (anim["FakeMare_Equip"]) yield return Play("FakeMare_Equip", anim["FakeMare_Equip"].length / .5f); // half a second
+            anim.CrossFade("FakeMare_Idle_Hold", .1f);
+            yield return Sip(1, .35f);
+            yield return new WaitForSeconds(.6f);
+            yield return Sip(0, .25f); // then it is empty and gone
         } else {
             yield return Play("Smartphone_Activate_Screen", 1.4f);
             yield return Play("Smartphone_Signal_Jam", 1.4f);

@@ -90,7 +90,8 @@ public partial class Player {
             Dot(p.transform.position, Color.red);
             if (p.carrying.Value && (!closest || Vector3.Distance(transform.position, p.transform.position) < Vector3.Distance(transform.position, closest.transform.position))) closest = p;
         }
-        if (closest) Marker(closest, W, H);
+        if (Vision) VisionHud(mid, W, H);
+        else if (closest) Marker(closest, W, H);
         if (!Jammed && FindLoose(out var lost)) Dot(lost, Color.yellow);
         if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
         if (flag.HasValue && !Jammed) {

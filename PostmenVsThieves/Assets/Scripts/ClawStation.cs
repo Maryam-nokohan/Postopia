@@ -48,7 +48,7 @@ public class ClawStation : MonoBehaviour {
         busy = true;
         var prefab = Resources.Load<GameObject>("Gadgets/" + item);
         if (prefab) {
-            waiting = Instantiate(prefab, body, false);
+            waiting = Instantiate(prefab, body, false); Pv.Swap(waiting, item.ToString()); // the can, not the old bottle
             var shelf = new Vector3(Random.Range(-.3f, .3f), .55f + .31f * Random.Range(1, 5), 0);
             var edge = new Vector3(shelf.x, shelf.y, -.2f);
             var tray = new Vector3(0, .2f, -.34f);
