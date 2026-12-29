@@ -118,7 +118,7 @@ public class FrogGadgets : MonoBehaviour {
                 if (n.StartsWith("Frog_Hand_Painted") && skin) { m.mainTexture = skin; m.color = Color.white; m.SetFloat("_Glossiness", .12f); }
                 else if (n.StartsWith("tripo") && jacket) { m.mainTexture = jacket; m.color = Color.white; m.SetFloat("_Glossiness", .12f); }
                 else if (n.StartsWith("ART_") && n.Length >= 10 && ColorUtility.TryParseHtmlString("#" + n.Substring(4, 6), out var c)) m.color = c;
-                else if (n.StartsWith("FX_Smoke")) m.color = new Color(.7f, .58f, .72f);
+                else if (n.StartsWith("FX_Smoke")) m.color = new Color(1, .68f, .12f);
                 else if (n.StartsWith("FX_Gum")) m.color = new Color(1, .45f, .75f);
                 else if (n.StartsWith("FX_Signal")) { m.color = Color.cyan; m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", Color.cyan * 1.5f); }
             }

@@ -98,6 +98,7 @@ public partial class Player {
 
     // ---------- the loop: walk off one side, arrive on the other ----------
     void CrossEdge() {
+        if (pull >= 0) return; // the surprise portal is moving you
         var p = transform.position; var there = Globe.Wrap(p);
         if ((there - p).sqrMagnitude < 1) return;
         var side = Mathf.Abs(there.x - p.x) > 1 ? Vector3.forward : Vector3.right;

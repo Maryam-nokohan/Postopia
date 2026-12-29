@@ -89,6 +89,7 @@ public partial class Player : NetworkBehaviour {
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
         VisionVisual();
+        if (AmbushUpdate(g)) return;
         ReadInput();
         if (paused) { PausedIdle(); return; }
         if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
