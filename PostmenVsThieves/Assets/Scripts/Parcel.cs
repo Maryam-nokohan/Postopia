@@ -34,14 +34,14 @@ public partial class Player {
             mate = p; best = angle;
         }
         if (!mate) { TellClientRpc("No free teammate in your sights (25 m)."); return; }
-        passReady = g.Now + PassCooldown; carrying.Value = false;
+        passReady = g.Now + PassCooldown; carrying.Value = false; Gesture(Act.Throw);
         PassClientRpc(transform.position + Vector3.up, mate.transform.position + Vector3.up, parcel.Value);
         StartCoroutine(Land(mate, parcel.Value));
     }
     System.Collections.IEnumerator Land(Player mate, int what) {
         yield return new WaitForSeconds(PassFlight);
         if (!Game.I || !Game.I.running.Value) yield break;
-        if (mate && !mate.carrying.Value) { mate.TakePackage(what, true); mate.TellClientRpc("CATCH! Deliver it for +1 bonus."); }
+        if (mate && !mate.carrying.Value) { mate.TakePackage(what, true); mate.Gesture(Act.Catch); mate.TellClientRpc("CATCH! Deliver it for +1 bonus."); }
         else if (!carrying.Value) TakePackage(what, false); // the catcher left or grabbed another one
     }
     [ClientRpc] void PassClientRpc(Vector3 a, Vector3 b, int what) {

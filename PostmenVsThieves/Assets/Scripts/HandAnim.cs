@@ -17,6 +17,9 @@ public class HandAnim : MonoBehaviour {
         }
     }
     public void Play(Act a) { if (clipHold && a == Act.Pickup) return; shot = a; shotAt = Time.time; }
+    Vector3 driveR, driveL; float driveUntil, driveWeight; // hand places set from outside (slingshot)
+    public void Drive(Vector3 r, Vector3 l) { driveR = r; driveL = l; driveUntil = Time.time + .1f; }
+    public bool Busy => shot != Act.None || (mover && mover.busy);
     public void Loop(Act a) { if (clipHold && a == Act.Hold) return; loop = a; loopUntil = Time.time + .1f; }
 
     static Vector3 V(float x, float y, float z) => new(x, y, z);
@@ -42,7 +45,7 @@ public class HandAnim : MonoBehaviour {
     }
     void LateUpdate() {
         if (!rUp || !rLow || !rEnd || !lUp || !lLow || !lEnd || !frame) return;
-        if (mover && mover.busy) { shot = Act.None; loopWeight = 0; return; } // a gadget clip has the hands
+        if (mover && mover.busy) { shot = Act.None; loopWeight = driveWeight = 0; return; } // a gadget clip has the hands
         bool looping = Time.time < loopUntil;
         loopWeight = Mathf.MoveTowards(loopWeight, looping ? 1 : 0, Time.deltaTime * 6);
         Vector3 r = default, l = default; float w = 0;
@@ -52,6 +55,11 @@ public class HandAnim : MonoBehaviour {
                 var room = loop == Act.Type ? V(.11f, -.1f, -.13f) : V(.08f, -.09f, -.08f);
                 r += room; l += V(-room.x, room.y, room.z);
             }
+        }
+        driveWeight = Mathf.MoveTowards(driveWeight, Time.time < driveUntil ? 1 : 0, Time.deltaTime * 6);
+        if (driveWeight > 0) {
+            r = w > 0 ? Vector3.Lerp(r, driveR, driveWeight) : driveR; l = w > 0 ? Vector3.Lerp(l, driveL, driveWeight) : driveL;
+            w = Mathf.Max(w, driveWeight);
         }
         var keys = shot == Act.None ? null : Keys(shot);
         if (keys != null) {
@@ -74,6 +82,7 @@ public class HandAnim : MonoBehaviour {
         Solve(rUp, rLow, rEnd, At(r), rUp.position + frame.rotation * V(.4f, -.5f, -.1f), w);
         Solve(lUp, lLow, lEnd, At(l), lUp.position + frame.rotation * V(-.4f, -.5f, -.1f), w);
         if (loop == Act.Hold && loopWeight > 0) { Grip(rEnd, loopWeight); Grip(lEnd, loopWeight); }
+        else if (driveWeight > 0 && shot == Act.None) { Grip(rEnd, driveWeight); Grip(lEnd, driveWeight); }
     }
     // fingers point forward and thumbs up, so the palms face the box
     void Grip(Transform hand, float w) {

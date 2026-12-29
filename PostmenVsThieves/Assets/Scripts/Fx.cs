@@ -80,7 +80,11 @@ public static class Fx {
         return t;
     }
     public static void Stone(Vector3 a, Vector3 b) {
-        var o = Block(PrimitiveType.Sphere, null, a, Vector3.one * .2f, Color.gray, null);
+        var o = Slingshot.MakeStone(null, .2f); o.transform.position = a;
+        o.AddComponent<Spin>();
+        var trail = o.AddComponent<TrailRenderer>(); trail.sharedMaterial = Flat; trail.time = .12f;
+        trail.startWidth = .09f; trail.endWidth = 0;
+        trail.startColor = new Color(1, .9f, .6f, .7f); trail.endColor = new Color(1, .9f, .6f, 0);
         var f = o.AddComponent<Flight>(); f.from = a; f.to = b;
     }
     public static void Spray(Vector3 at, Vector3 dir, Color c) {

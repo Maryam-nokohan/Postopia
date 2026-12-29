@@ -47,8 +47,8 @@ public partial class Player {
             else if (to.magnitude > TongueRange) why = $"Too far for your tongue ({to.magnitude:0} m).";
             else if (CanTongue(p) && !Physics.Linecast(transform.position + Vector3.up * .5f, p.transform.position + Vector3.up * .5f, ~(1 << 2), QueryTriggerInteraction.Ignore)) { victim = p; best = angle; }
         }
-        if (!victim) { TellClientRpc(why); return; }
-        StartTongue(g, victim);
+        if (!victim) { TellClientRpc(why); Gesture(Act.Lash); TongueMissClientRpc(dir); return; }
+        Gesture(Act.Lash); StartTongue(g, victim);
     }
     void StartTongue(Game g, Player victim) {
         victim.tonguedBy.Value = (long)NetworkObjectId; licking.Value = (long)victim.NetworkObjectId;
@@ -92,7 +92,7 @@ public partial class Player {
     [ServerRpc] void PunchServerRpc(bool hit) => Punch(hit);
     void Punch(bool hit) {
         if (tonguedBy.Value < 0 || Game.I.Now - lastPunch < .35) return;
-        lastPunch = Game.I.Now;
+        lastPunch = Game.I.Now; Gesture(Act.Punch);
         if (hit) punches.Value++;
         else reel.Value = Mathf.Clamp01(reel.Value + MissSlip); // mashing now costs you
     }

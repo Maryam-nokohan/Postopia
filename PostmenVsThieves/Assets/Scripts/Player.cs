@@ -14,6 +14,7 @@ public partial class Player : NetworkBehaviour {
     public bool Dizzy => Game.I && dizzyUntil.Value > Game.I.Now;
     CharacterController cc; Camera cam; GameObject box, menuCamera, can, heldItem, sling;
     float vy, pitch, portalLock, boostUntil, ladderUntil, stoneReady, msgUntil; int brandUses;
+    Slingshot slingshot, remoteSling; Vector3? muzzle;
     bool intro, wasRunning; Transform pending; string msg = "";
 
     void OnTriggerStay(Collider c) {
@@ -50,8 +51,7 @@ public partial class Player : NetworkBehaviour {
         CreateMap(); SetupView(); SetupHands();
         can = Model("MareDrink", hand, new Vector3(0, -.14f, 0), 1); can.SetActive(false); // the package box replaced this bottle
         sling = new GameObject("Slingshot"); sling.transform.SetParent(offHand, false);
-        foreach (int s in new[] { -1, 1 }) Fx.Block(PrimitiveType.Cube, sling.transform, new Vector3(s * .05f, .08f, 0), new Vector3(.025f, .14f, .025f), new Color(.5f, .3f, .1f), null).transform.localRotation = Quaternion.Euler(0, 0, -s * 20);
-        Fx.Block(PrimitiveType.Cube, sling.transform, new Vector3(0, -.03f, 0), new Vector3(.03f, .12f, .03f), new Color(.5f, .3f, .1f), null);
+        slingshot = Slingshot.Create(sling, transform, cam.transform, true);
         Teleport(Spawn);
     }
     public override void OnNetworkDespawn() {
@@ -108,12 +108,16 @@ public partial class Player : NetworkBehaviour {
         if (grabPressed && !ClawUse()) { if (IsPostman) LungeServerRpc(aimDir); else TongueServerRpc(aimDir); }
         if (passPressed && carrying.Value) PassServerRpc(aimDir);
         if (usePressed) {
-            if (!IsPostman && Time.time >= stoneReady) { stoneReady = Time.time + 3.5f; StoneServerRpc(aimFrom, aimDir); }
+            if (!IsPostman && Time.time >= stoneReady) {
+                stoneReady = Time.time + 3.5f;
+                // the stone leaves when the band is let go, aimed where you look at that moment
+                if (!slingshot.Fire(at => { muzzle = at; StoneServerRpc(aimFrom, aimDir); })) { muzzle = null; StoneServerRpc(aimFrom, aimDir); }
+            }
         }
     }
     void ShowHands() {
         ShowParcel();
-        sling.SetActive(!IsPostman && Held == Item.None);
+        sling.SetActive(!IsPostman && Held == Item.None && !carrying.Value && !laptopOut);
         if (!Visual.Ready) return;
     }
     void Move() {
@@ -162,7 +166,13 @@ public partial class Player : NetworkBehaviour {
         hit.dizzyUntil.Value = g.Now + 4; hit.noStunUntil = g.Now + 4 + DizzyImmunity;
         hit.TellClientRpc("BONK! You're dizzy!"); TellClientRpc(hit.carrying.Value ? "Direct hit! Get close and press E!" : "Direct hit!");
     }
-    [ClientRpc] void StoneClientRpc(Vector3 a, Vector3 b) => Fx.Stone(a, b);
+    [ClientRpc] void StoneClientRpc(Vector3 a, Vector3 b) {
+        if (IsLocal) { Fx.Stone(muzzle ?? a, b); return; }
+        if (!remoteSling && GetComponentInChildren<HandAnim>())
+            remoteSling = Slingshot.Create(new GameObject("RemoteSlingshot"), transform, transform, false);
+        if (remoteSling) { remoteSling.transform.SetParent(transform, false); remoteSling.PlayRemote(); }
+        Fx.Stone(a, b);
+    }
     System.Collections.IEnumerator Cinematic() {
         intro = true;
         var look = new GameObject("IntroCam").AddComponent<Camera>(); look.depth = 10;

@@ -90,7 +90,7 @@ public partial class Player {
             if (Vector3.Distance(p.transform.position, at) > GrabRadius) continue;
             bool air = age < PopFlight; // caught before it landed
             loose.Value = false;
-            p.TakePackage(looseParcel.Value, air && p.IsPostman);
+            p.TakePackage(looseParcel.Value, air && p.IsPostman); p.Gesture(Act.Catch);
             p.safeUntilTime.Value = g.Now + 3;
             if (air) { p.credits.Value += 10; p.TellClientRpc(p.IsPostman ? "AIR CATCH! +1 bonus on delivery." : "AIR CATCH! +10 credits."); }
             else p.TellClientRpc("GOT IT! Go!");

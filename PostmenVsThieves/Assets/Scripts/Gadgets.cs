@@ -119,7 +119,7 @@ public partial class Player {
         if (i < 0 || i >= all.Length) return;
         var s = all[i];
         if (s.buyer != NetworkObjectId || s.prize == Item.None || !s.InReach(transform.position)) return;
-        Change(s.prize, 1);
+        Change(s.prize, 1); Gesture(Act.Pickup);
         TellClientRpc($"{Brands.Name(s.prize)} added. Press TAB to use it.");
         s.prize = Item.None; s.busyUntil = 0;
         TakenClientRpc(i);
