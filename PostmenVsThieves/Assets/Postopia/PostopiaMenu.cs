@@ -370,7 +370,7 @@ namespace Postopia
                     Box(new Rect(541,384,590,58),Color.white);
                     Label(new Rect(541,384,590,58),PlayerPrefs.GetString("Postopia.Name")+(Clock%1<.5f?"|":" "),32,Ink); break;
                 case Page.Join:
-                    title="JOIN"; note="Type or paste the host's IP address.";
+                    title="JOIN"; note="Type the host's code (or a LAN IP).";
                     a="CONNECT";
                     Box(new Rect(537,380,598,66),Ink);
                     Box(new Rect(541,384,590,58),Color.white);

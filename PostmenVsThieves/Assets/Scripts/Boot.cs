@@ -1,6 +1,11 @@
 using System.Collections;
+using System.Threading.Tasks;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
+using Unity.Services.Authentication;
+using Unity.Services.Core;
+using Unity.Services.Relay;
+using Unity.Services.Relay.Models;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -14,7 +19,8 @@ public static class GameMode {
     public static bool HumanPostman = true;
     public static bool SmallMap = false;
     public static int TeamSize = 2;
-    public static string HostIp = "127.0.0.1";
+    public static string HostIp = "";    // a join code (internet) or an IP address (LAN)
+    public static string JoinCode;       // set while hosting online
     public static string Notice;     // why the last game ended, shown by the menu
 }
 
@@ -24,7 +30,7 @@ public class Boot : MonoBehaviour {
     NetworkManager nm; UnityTransport utp;
     bool started, connected, leaving;
 
-    void Start() {
+    async void Start() {
         var launch = GameMode.Next; GameMode.Next = Launch.None;
         // Game.unity was opened without the menu
         if (launch == Launch.None) { leaving = true; SceneManager.LoadScene(MenuScene); return; }
@@ -42,18 +48,46 @@ public class Boot : MonoBehaviour {
         nm.OnServerStarted += () => Instantiate(gamePrefab).GetComponent<NetworkObject>().Spawn();
 
         GameMode.Single = launch == Launch.Single;
+        GameMode.JoinCode = null;
         if (launch == Launch.Single) {
             utp.SetConnectionData("127.0.0.1", 7778, "127.0.0.1");
             started = nm.StartHost();
         } else if (launch == Launch.Host) {
-            utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
+            try {
+                await SignIn();
+                var allocation = await RelayService.Instance.CreateAllocationAsync(7); // 7 friends + host
+                GameMode.JoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+                utp.SetRelayServerData(allocation.ToRelayServerData("dtls"));
+            } catch (System.Exception e) {
+                Debug.LogWarning("Online hosting failed, hosting on LAN only: " + e);
+                GameMode.JoinCode = null;
+                utp.SetConnectionData("127.0.0.1", 7777, "0.0.0.0");
+            }
+            if (!this) return;
             started = nm.StartHost();
-        } else {
+        } else if (GameMode.HostIp.Contains(".")) { // LAN or VPN address
             utp.SetConnectionData(GameMode.HostIp, 7777);
+            started = nm.StartClient();
+        } else {
+            try {
+                await SignIn();
+                var join = await RelayService.Instance.JoinAllocationAsync(GameMode.HostIp.Trim().ToUpperInvariant());
+                utp.SetRelayServerData(join.ToRelayServerData("dtls"));
+            } catch (System.Exception e) {
+                Debug.LogWarning("Join failed: " + e);
+                if (this) Leave("Could not join. Check the code and your internet.");
+                return;
+            }
+            if (!this) return;
             started = nm.StartClient();
         }
         if (started) nm.SceneManager.VerifySceneBeforeLoading = (index, name, mode) => name != LobbyStage.SceneName;
         if (!started) Leave(launch == Launch.Join ? "Could not connect to that address." : "Could not start. Is a game already running?");
+    }
+
+    static async Task SignIn() {
+        if (UnityServices.State != ServicesInitializationState.Initialized) await UnityServices.InitializeAsync();
+        if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync();
     }
 
     void Update() {
@@ -83,10 +117,10 @@ public class Boot : MonoBehaviour {
     }
 
     void OnGUI() {
-        if (!started || leaving || connected) return;
+        if (leaving || connected) return;
         float s = Screen.height / 720f;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         var box = new GUIStyle(GUI.skin.box) { fontSize = 22, alignment = TextAnchor.MiddleCenter };
-        GUI.Box(new Rect(Screen.width / s / 2 - 220, 310, 440, 100), $"Connecting to {GameMode.HostIp}...\nF10 to cancel", box);
+        GUI.Box(new Rect(Screen.width / s / 2 - 220, 310, 440, 100), started ? "Connecting...\nF10 to cancel" : "Going online...", box);
     }
 }
