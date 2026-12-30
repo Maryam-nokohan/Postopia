@@ -91,8 +91,8 @@ public partial class Player {
         if (!IsPostman && !PhoneReady) pool.Remove(Item.Phone);
         var won = pool[Random.Range(0, pool.Count)];
         // first pair: a coin flip on your first try, certain on your second. After that they are a normal prize
-        if (hadShoes) pool.Add(Item.Shoes);
-        if (!hadShoes && (plays > 0 || Random.value < .5f)) won = Item.Shoes;
+        if (hadShoes && !IsBot) pool.Add(Item.Shoes);
+        if (!IsBot && !hadShoes && (plays > 0 || Random.value < .5f)) won = Item.Shoes;
         if (won == Item.Shoes) hadShoes = true;
         plays++;
         s.prize = won; s.buyer = NetworkObjectId; s.busyUntil = g.Now + 25;
