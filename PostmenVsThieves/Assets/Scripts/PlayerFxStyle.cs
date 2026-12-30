@@ -224,9 +224,9 @@ public partial class Player {
     void WatchHacks() {
         if (Time.time < nextHackCheck) return;
         nextHackCheck = Time.time + .2f;
-        int now = 0;
-        foreach (var p in FindObjectsByType<Player>(FindObjectsSortMode.None)) if (p.IsPostman && p.hacked.Value) now++;
-        if (now < lastHacked) goneAt = Time.time;
+        var g = Game.I;
+        int now = g.jamUntil.Value > g.Now ? 1 : 0;
+        if (lastHacked == 1 && g.jamUntil.Value == 0) goneAt = Time.time; // cleared by a laptop, not timed out
         lastHacked = now;
     }
 

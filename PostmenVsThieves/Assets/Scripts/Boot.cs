@@ -10,6 +10,7 @@ public enum Launch { None, Single, Host, Join }
 public static class GameMode {
     public static Launch Next;       // what Boot starts when the Game scene opens
     public static bool Single;
+    public static bool Tutorial, TutorialThief; // set by the Tutorial scene
     public static bool HumanPostman = true;
     public static bool SmallMap = false;
     public static int TeamSize = 2;

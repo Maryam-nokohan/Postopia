@@ -203,12 +203,12 @@ public partial class Player {
         if (flash) { var edge = lastGood ? mine : foe; edge.a = (flashUntil - Time.time) * 1.6f; Box(new Rect(0, 0, W, H), edge, 0, 14); }
 
         Words(new Rect(mid - 450, 84, 900, 70), "PACKAGE STRUGGLE", 56, gold);
-        Words(new Rect(mid - 450, 150, 900, 36), $"A thief grabbed your {ParcelName(parcel.Value)}. Dodge to yank it back!", 24, Color.white);
+        Words(new Rect(mid - 450, 150, 900, 36), $"A cowboy grabbed your {ParcelName(parcel.Value)}. Dodge to yank it back!", 24, Color.white);
 
         // tug-of-war bar
         var bar = new Rect(mid - 400, H - 370, 800, 34);
         Box(new Rect(bar.x - 24, bar.y - 66, bar.width + 48, 348), panel, 24);
-        Words(new Rect(bar.x, bar.y - 54, 220, 40), "THIEF", 26, foe);
+        Words(new Rect(bar.x, bar.y - 54, 220, 40), "COWBOY", 26, foe);
         Words(new Rect(bar.xMax - 220, bar.y - 54, 220, 40), "YOU", 26, mine);
         string shout = flash ? (lastGood ? "NICE PULL!" : "IT'S SLIPPING!") : shownGrip > .75f ? "ALMOST YOURS!" : shownGrip < .25f ? "HOLD ON!" : "";
         Words(new Rect(mid - 180, bar.y - 54, 360, 40), shout, 28, flash ? (lastGood ? mine : foe) : gold);
@@ -259,7 +259,7 @@ public partial class Player {
         var r = new Rect(mid - 360, 250, 720, 140);
         Box(r, new Color(.06f, .04f, .11f, .92f), 24); Box(r, c, 24, 4);
         Words(new Rect(r.x, r.y + 12, r.width, 70), resultWon ? "YOU KEPT IT!" : "PACKAGE STOLEN!", 52, c);
-        Words(new Rect(r.x, r.y + 86, r.width, 40), resultWon ? "The thief vanished in a burst of colour. Keep moving!"
+        Words(new Rect(r.x, r.y + 86, r.width, 40), resultWon ? "The cowboy vanished in a burst of colour. Keep moving!"
             : IsPostman ? "He got away in the smoke. Go back to the Post Office." : "He got away in the smoke. Go grab another one.", 23, Color.white);
     }
 }

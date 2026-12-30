@@ -49,7 +49,7 @@ public partial class Player {
                 }
                 Cow(i).Value = at;
             }
-            TellClientRpc("AMBUSH! Thieves want your drink. Run!");
+            TellClientRpc("AMBUSH! Cowboys want your package. Run!");
         }
         // vending machines are safe spots: cowboys can't take the drink there, or for 3 s after you leave
         foreach (var shop in FindObjectsOfType<VendingMachine>())

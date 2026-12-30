@@ -99,6 +99,7 @@ public partial class Player : NetworkBehaviour {
         ReadInput();
         ResultCursor();
         if (paused) { PausedIdle(); return; }
+        if (wasRunning && !intro) TutorialTick(); // before the tug and struggle returns, so lessons see them
         if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
         if (struggle.Value) { StruggleUpdate(); return; }
         EndStruggleView();
@@ -116,7 +117,7 @@ public partial class Player : NetworkBehaviour {
         if (pending) { Teleport(pending.position); portalLock = Time.time + 3; pending = null; WarpFx(); }
         if (!g.running.Value) return;
         if (grabPressed && !ClawUse()) { if (IsPostman) LungeServerRpc(aimDir); else TongueServerRpc(aimDir); }
-        if (passPressed && carrying.Value) PassServerRpc(aimDir);
+        if (!IsPostman && passPressed && carrying.Value) PassServerRpc(aimDir); // only frogs throw
         if (IsPostman && flapPressed) FlapServerRpc();
         if (IsPostman && snatchPressed) SnatchServerRpc(aimDir);
         if (usePressed) {

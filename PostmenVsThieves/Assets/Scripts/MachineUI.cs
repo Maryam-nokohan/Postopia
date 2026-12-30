@@ -15,7 +15,8 @@ public partial class Player {
             var at = Globe.Near(transform.position, s.body.position);
             glow.Set(at, mine);
             float d = Vector3.Distance(transform.position, at);
-            if (d > (mine ? 55 : 22)) continue;
+            // no text at all on the other team's machines
+            if (!mine || d > 55) continue;
             near.Add((d, s, new Vector3(at.x, at.y + glow.Height + .9f, at.z)));
         }
         near.Sort((a, b) => b.d.CompareTo(a.d)); // nearest is drawn last, on top
@@ -30,7 +31,7 @@ public partial class Player {
 
             bool mine = MyMachine(s), ready = mine && s.Ready && s.buyer == NetworkObjectId;
             float size = Mathf.Lerp(1, .55f, Mathf.InverseLerp(8, 45, d));
-            string title = mine ? (s.thieves ? "GADGETS" : "CLAW PRIZE") : IsPostman ? "SAFE SPOT" : "POSTMEN CLAW";
+            string title = s.thieves ? "GADGETS" : "CLAW PRIZE";
             string note = !mine ? $"{d:0} m" : ready ? "TAKE IT!  [E]" : s.Busy ? "wait..." : s.InReach(transform.position) ? $"[E]  {s.Price} credits" : $"{s.Price} cr   {d:0} m";
             Color accent = !mine ? new Color(.6f, .45f, 1) : ready ? Cyan : Gold;
             float w = (mine ? 112 : 88) * size, h = (mine ? 44 : 34) * size;

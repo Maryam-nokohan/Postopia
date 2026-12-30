@@ -21,6 +21,7 @@ public partial class Player {
         if (struggle.Value) { BotStruggle(g); botLastPos = transform.position; return; }
         if (InSnatch) { BotSnatch(); botLastPos = transform.position; return; }
         if (InTongueFight) { BotTongue(g); botLastPos = transform.position; return; }
+        if (GameMode.Tutorial) { BotMove(Vector3.zero, false); return; } // practice partner: only fights back
         bool playing = g.running.Value && g.endTime.Value - g.Now <= g.matchSeconds; // waits out the intro
         if (!playing) { route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
 

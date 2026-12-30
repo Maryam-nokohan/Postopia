@@ -24,7 +24,7 @@ public partial class Game : NetworkBehaviour {
     public override void OnNetworkSpawn() {
         I = this;
         Shop.Build();
-        if (IsServer) { smallMap.Value = GameMode.SmallMap; target.Value = Arena.NextDelivery(); }
+        if (IsServer) { smallMap.Value = !GameMode.Tutorial && GameMode.SmallMap; target.Value = Arena.NextDelivery(); }
         portal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Destroy(portal.GetComponent<Collider>());
         portal.transform.localScale = new Vector3(3, .05f, 3);
@@ -39,6 +39,7 @@ public partial class Game : NetworkBehaviour {
         foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.ResetTheft(); p.RespawnClientRpc(); }
     }
     void Update() {
+        if (GameMode.Tutorial && IsServer && inLobby.Value && members.Count > 0) { matchSeconds = 3600; BeginMatch(); }
         Arena.Apply(smallMap.Value);
         portal.SetActive(portalOn.Value); portal.transform.position = portalPos.Value;
         GoldenVisual();
@@ -68,7 +69,7 @@ public partial class Game : NetworkBehaviour {
     // tells the player why the drink left their hand
     void Explain(Player p, string why) { Debug.Log($"Player {p.OwnerClientId} at {p.transform.position}: {why}"); ExplainClientRpc(p.NetworkObjectId, why); }
     [ClientRpc] void ExplainClientRpc(ulong id, string why) {
-        foreach (var p in FindObjectsOfType<Player>()) if (p.IsOwner && p.NetworkObjectId == id) p.Say(why);
+        foreach (var p in FindObjectsOfType<Player>()) if (p.IsLocal && p.NetworkObjectId == id) p.Say(why);
     }
     static bool Near(Vector3 p, string mark, float r) => Vector3.Distance(p, Mark(mark)) < r;
 }

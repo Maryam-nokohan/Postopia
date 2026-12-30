@@ -44,6 +44,8 @@ public class Sound : MonoBehaviour {
         for (int i = 0; i < 2; i++) { songs[i] = NewSource("Music"); songs[i].priority = 0; songs[i].volume = 0; }
         ears = new GameObject("Ears").transform; ears.SetParent(transform, false);
         ears.gameObject.AddComponent<AudioListener>();
+        // switch off a scene camera's listener as soon as it loads, before Unity complains about two
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += (scene, mode) => { nextSweep = 0; Ears(null); };
     }
     static Dictionary<string, List<AudioClip>> Load(string folder) {
         var map = new Dictionary<string, List<AudioClip>>();

@@ -31,7 +31,7 @@ public class PortalFx : MonoBehaviour {
         if (on && !wasWarning) {
             warnedAt = Time.time;
             foreach (var p in FindObjectsOfType<Player>())
-                if (p.IsOwner && Vector3.Distance(p.transform.position, g.portalPos.Value) < 10) p.Say("WARNING! A portal is opening near you!");
+                if (p.IsLocal && Vector3.Distance(p.transform.position, g.portalPos.Value) < 10) p.Say("WARNING! A portal is opening near you!");
         }
         wasWarning = on;
         if (!on) return;
@@ -53,6 +53,7 @@ public class PortalFx : MonoBehaviour {
     void LateUpdate() {
         var g = Game.I;
         if (!g || !g.IsServer) return;
+        if (GameMode.Tutorial) return; // the coach decides when you travel
         if (!g.running.Value) { open = warning = false; nextOpen = -1; g.portalOn.Value = g.portalWarn.Value = false; due.Clear(); return; }
         if (nextOpen < 0) nextOpen = Time.time + Random.Range(35, 55);
         if (open && Time.time > closeAt) { open = false; nextOpen = Time.time + Random.Range(45, 75); }

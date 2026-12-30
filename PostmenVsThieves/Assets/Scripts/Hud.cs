@@ -82,7 +82,7 @@ public partial class Player {
         if (struggle.Value) { StruggleHud(W, H); return; }
         if (InSnatch) { SnatchHud(W, H); return; }
         if (InTongueFight) { TongueHud(W, H); return; }
-        if (mapOpen) { DrawFullMap(); return; }
+        if (mapOpen) { DrawFullMap(); TutorialHud(W); return; }
         if (!Jammed) { Dot(GoalPos, Color.green); Dot(transform.position, Color.white); }
         Player closest = null; // label only the nearest carrier, so the screen stays clean
         if (!Jammed) foreach (var p in FindObjectsOfType<Player>()) if (Spotted(p)) {
@@ -133,10 +133,11 @@ public partial class Player {
         // key help only at the start of a match
         if (!g.running.Value) helpUntil = 0;
         else if (helpUntil == 0) helpUntil = Time.time + 20;
-        if (Time.time < helpUntil) Card(new Rect(18, H - 90, 460, 60), IsPostman ? "Right click  flap    E  peck    R  neck    G  throw" : "Click  sling    E  tongue    G  throw", team, 17);
+        if (Time.time < helpUntil) Card(new Rect(18, H - 90, 460, 60), IsPostman ? "Right click  flap    E  peck    R  neck" : "Click  sling    E  tongue    G  throw", team, 17);
         if (!g.running.Value) Card(new Rect(mid - 300, H / 2 - 120, 600, 90), IsServer ? "WAITING FOR PLAYERS   ENTER: start" : "WAITING FOR THE HOST", team, 28);
         Fill(new Rect(mid - 2, H / 2 - 9, 4, 18), Color.white); Fill(new Rect(mid - 9, H / 2 - 2, 18, 4), Color.white);
         CelebrateHud(W, H);
         BagHud(mid, H);
+        TutorialHud(W);
     }
 }

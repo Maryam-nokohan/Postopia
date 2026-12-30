@@ -34,7 +34,7 @@ public partial class Player {
 
     [ServerRpc] void PassServerRpc(Vector3 dir) {
         var g = Game.I;
-        if (!carrying.Value || !g.running.Value || InTongueFight || struggle.Value || g.Now < passReady) return;
+        if (IsPostman || !carrying.Value || !g.running.Value || InTongueFight || struggle.Value || g.Now < passReady) return;
         Player mate = null; float best = PassAim;
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p == this || p.IsPostman != IsPostman || p.carrying.Value || p.Dizzy || p.InTongueFight) continue;

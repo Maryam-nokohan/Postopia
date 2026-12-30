@@ -38,8 +38,9 @@ namespace Postopia
             Blue = new Color32(21,84,206,255), Pink = new Color32(243,36,99,255);
         static readonly Color32 Badge = new Color32(10,10,10,255);
         Color Team => Blue;
+        static readonly Rect TutorialRect = new Rect(34,836,300,76);
         static readonly Rect ExitRect = new Rect(1448,836,190,76);
-        int Count => page == Page.Home ? 5 : page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
+        int Count => page == Page.Home ? 6 : page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
                      page == Page.Run || page == Page.Score || page == Page.Join ? 2 :
                      page == Page.Missing || page == Page.Name || page == Page.Help || page == Page.Credits ? 1 : 3;
         float Scale => Mathf.Min(Screen.width/(float)W, Screen.height/(float)H);
@@ -58,7 +59,7 @@ namespace Postopia
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = Ink;
             cam.cullingMask = 0;
-            gameObject.AddComponent<AudioListener>();
+            // the listener comes from Sound, which lives in every scene
             speaker = gameObject.AddComponent<AudioSource>();
             speaker.playOnAwake = false;
             click = AudioClip.Create("Stamp", 2400, 1, 48000, false);
@@ -147,7 +148,13 @@ namespace Postopia
             if(!Application.CanStreamedLevelBeLoaded(gameScene)) { Show(Page.Missing); return; }
             GameMode.Notice=null;
             GameMode.Next=launch;
+            GameMode.Tutorial=false;
             SceneManager.LoadScene(gameScene);
+        }
+        void OpenTutorial()
+        {
+            if(Application.CanStreamedLevelBeLoaded("Tutorial")) SceneManager.LoadScene("Tutorial");
+            else Show(Page.Missing);
         }
         void StampRush()
         {
@@ -170,6 +177,7 @@ namespace Postopia
             if(page==Page.Home)
             {
                 if(focus==4) Quit();
+                else if(focus==5) OpenTutorial();
                 else if(focus==0 && string.IsNullOrWhiteSpace(gameScene)) StampRush();
                 else Show(focus==0 ? Page.Play : focus==1 ? Page.Help : focus==2 ? Page.Credits : Page.Settings);
                 return;
@@ -212,7 +220,7 @@ namespace Postopia
                     break;
             }
         }
-        Rect ButtonRect(int i) => page==Page.Home ? (i<4 ? rows[i] : ExitRect) :
+        Rect ButtonRect(int i) => page==Page.Home ? (i<4 ? rows[i] : i==4 ? ExitRect : TutorialRect) :
             page==Page.Help || page==Page.Credits ? new Rect(537,696,598,80) :
             Count==4 ? new Rect(537,392+98*i,598,80) : new Rect(537,472+104*i,598,83);
 
@@ -333,7 +341,7 @@ namespace Postopia
                     string[] help={
                         "STORKS: E peck or snip tongue, R neck snatch.",
                         "FROGS: click to stone, E tongue, run to Garage.",
-                        "WASD move     SPACE jump     G throw     M map",
+                        "WASD move     SPACE jump     M map     G throw (frogs)",
                         "TAB inventory     hold Q laptop     ESC pause",
                         "MARA VISION: thieves see postmen through walls.",
                         "COWBOYS: A, D or SPACE as it lights up.",
@@ -424,7 +432,7 @@ namespace Postopia
             float pull=still||page!=Page.Home ? 0 : Mathf.Sin(Clock*2.4f);
             GUI.DrawTexture(new Rect(-5+pull*5,0,W+10,H),poster);
             if(page==Page.Home && focus!=0)
-                GUI.DrawTexture(new Rect(-5+pull*5+625*(W+10f)/W,448,393*(W+10f)/W,398),strips[focus]);
+                GUI.DrawTexture(new Rect(-5+pull*5+625*(W+10f)/W,448,393*(W+10f)/W,398),strips[Mathf.Min(focus,4)]);
             if(page!=Page.Home) Panel();
             else
             {
@@ -432,6 +440,9 @@ namespace Postopia
                 Box(ExitRect,Ink);
                 Box(new Rect(ExitRect.x+5,ExitRect.y+5,ExitRect.width-10,ExitRect.height-10),focus==4?Tape:Paper);
                 Label(ExitRect,"EXIT",44,Ink);
+                Box(TutorialRect,Ink);
+                Box(new Rect(TutorialRect.x+5,TutorialRect.y+5,TutorialRect.width-10,TutorialRect.height-10),focus==5?Tape:Paper);
+                Label(TutorialRect,"TUTORIAL",44,Ink);
             }
             GUI.EndGroup();
             DrawName(pull*5);

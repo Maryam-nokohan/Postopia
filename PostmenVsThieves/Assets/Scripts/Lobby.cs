@@ -26,14 +26,14 @@ public partial class Game {
 
     void LobbySpawn() {
         if (IsServer) {
-            teamSize.Value = Mathf.Clamp(GameMode.TeamSize, 1, 4);
+            teamSize.Value = GameMode.Tutorial ? 1 : Mathf.Clamp(GameMode.TeamSize, 1, 4);
             fillBots.Value = GameMode.Single;
             hostAddress.Value = LocalAddress();
             NetworkManager.OnClientDisconnectCallback += Left;
         }
         Cursor.lockState = CursorLockMode.None;
         if (!FindObjectOfType<LobbyStage>()) new GameObject("LobbyStageLoader").AddComponent<LobbyStage>();
-        JoinServerRpc(Postopia.PostopiaMenu.PlayerName, Postopia.PostopiaMenu.IsThief ? 1 : 0);
+        JoinServerRpc(Postopia.PostopiaMenu.PlayerName, (GameMode.Tutorial ? GameMode.TutorialThief : Postopia.PostopiaMenu.IsThief) ? 1 : 0);
     }
     void LobbyDespawn() { if (IsServer && NetworkManager) NetworkManager.OnClientDisconnectCallback -= Left; }
 
@@ -116,7 +116,7 @@ public partial class Game {
 
     // ---------- the lobby screen: drawn over the Lobby scene ----------
     void OnGUI() {
-        if (!IsSpawned || !inLobby.Value) return;
+        if (!IsSpawned || !inLobby.Value || GameMode.Tutorial) return;
         Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
         int me = IndexOf(NetworkManager.LocalClientId);
         bool stage = LobbyStage.View;

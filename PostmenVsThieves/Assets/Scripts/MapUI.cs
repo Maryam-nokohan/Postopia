@@ -60,13 +60,13 @@ public partial class Player {
         void Mark(string mark, Color c, string n, int size = 14) { var o = GameObject.Find(mark); if (o) Add(o.transform.position, c, n, size); }
         var g = Game.I;
         Mark("PostOffice", new Color(.25f, .65f, 1), "Post Office", 20);
-        Mark("Garage", new Color(1, .3f, .35f), "Thief Garage", 20);
-        for (int i = 0; i < 4; i++) {
+        if (!IsPostman) Mark("Garage", new Color(1, .3f, .35f), "Your Garage", 20);
+        for (int i = 0; IsPostman && i < 4; i++) {
             bool target = g && g.target.Value == i;
             Mark("Delivery_" + i, target ? Color.green : new Color(.25f, .5f, .3f), target ? "DELIVER HERE" : "Drop " + (i + 1), target ? 22 : 12);
         }
-        Mark("PostSpawn", Color.gray, "Postman start", 10);
-        Mark("ThiefSpawn", Color.gray, "Thief start", 10);
+        if (IsPostman) Mark("PostSpawn", Color.gray, "Your start", 10);
+        if (!IsPostman) Mark("ThiefSpawn", Color.gray, "Your start", 10);
         Mark("UndergroundExit", new Color(.7f, .3f, 1), "Way back up", 20);
         Mark("DowntownExit", new Color(.7f, .3f, 1), "Downtown exit", 20);
         foreach (var v in FindObjectsOfType<VendingMachine>()) if (MyMachine(v.GetComponent<ClawStation>())) Add(v.transform.position, new Color(1, .75f, .2f), v.name.Replace("Vending ", ""), 12);
@@ -76,7 +76,7 @@ public partial class Player {
         foreach (var h in GameObject.FindGameObjectsWithTag("Respawn")) Add(h.transform.position, Color.red, "Hunter", 11);
         if (g && g.portalWarn.Value) Add(g.portalPos.Value, new Color(1, .7f, 0), "Portal opening!", 18);
         if (g && g.portalOn.Value) Add(g.portalPos.Value, Color.magenta, "PORTAL", 18);
-        if (posse.Value) for (int i = 0; i < 3; i++) Add(Cow(i).Value, new Color(.6f, .35f, .15f), "Thief", 13);
+        if (posse.Value) for (int i = 0; i < 3; i++) Add(Cow(i).Value, new Color(.6f, .35f, .15f), "Cowboy", 13);
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p == this) Add(p.transform.position, Color.white, "YOU", 18);
             else if (p.IsPostman == IsPostman) Add(p.transform.position, Color.cyan, "Teammate", 14);

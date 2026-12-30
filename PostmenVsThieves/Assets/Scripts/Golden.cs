@@ -19,7 +19,7 @@ public partial class Game {
     bool GoldenInPlay() => goldenOut.Value || FindObjectsOfType<Player>().Any(p =>
         (p.carrying.Value && p.parcel.Value == (int)Parcel.Golden) || (p.loose.Value && p.looseParcel.Value == (int)Parcel.Golden));
     void GoldenTick() {
-        if (Now >= goldenNext) {
+        if (Now >= goldenNext && !GameMode.Tutorial) {
             goldenNext += GoldenEvery;
             if (!GoldenInPlay()) {
                 int spot = Arena.NextDelivery();
