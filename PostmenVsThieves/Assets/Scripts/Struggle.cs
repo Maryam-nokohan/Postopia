@@ -39,7 +39,7 @@ public partial class Player {
         if (g.Now < stunUntil[thiefIndex.Value]) { EndStruggle(g, true); return; }
         // he hangs on, so he is dragged wherever you move
         var away = Cow(thiefIndex.Value).Value - transform.position; away.y = 0;
-        if (away.sqrMagnitude > .01f) Cow(thiefIndex.Value).Value = Ground(transform.position + away.normalized * CowboyReach);
+        if (away.sqrMagnitude > .01f) Cow(thiefIndex.Value).Value = Ground(transform.position + OpenSide(transform.position, away.normalized, CowboyReach) * CowboyReach);
         if (cue.Value < 0 && g.Now < nextCueAt) return;
         if (cue.Value < 0) {
             cue.Value = ++cueNumber * 3 + Random.Range(0, 3);

@@ -78,9 +78,9 @@ public partial class Player {
             Add("E:PECK|wasd:GRAB BOX", "A frog stole a box! Face it and press E to PECK. Then run over the loose box.", () => saw && carrying.Value,
                 () => { Fresh(this); Fresh(partner); Bring(6); Give(partner); },
                 () => { saw |= partner.loose.Value; if (!carrying.Value && !partner.carrying.Value && !partner.loose.Value) { saw = false; Bring(6); Give(partner); } });
-            Add("R:SNATCH|E:TAP FAST", "Get close, face the frog and press R. Then TAP E as fast as you can!", () => carrying.Value && !InSnatch,
+            Add("R:SNATCH|E:TAP FAST", "Get close, face the frog and press R. TAP E fast, then grab the floating box!", () => carrying.Value && !InSnatch,
                 () => { Fresh(this); Fresh(partner); Bring(3.5f); Give(partner); },
-                () => { if (!InSnatch && !carrying.Value && !partner.carrying.Value) Give(partner); });
+                () => { if (!InSnatch && !carrying.Value && !partner.carrying.Value && !partner.loose.Value) Give(partner); });
             Add("rmb:FLAP", "Stone incoming! RIGHT CLICK just before it hits and your wings send it back.", () => partner.Dizzy,
                 () => { Fresh(this); Fresh(partner); Bring(14); retryAt = Time.time + 2; },
                 () => {
@@ -110,7 +110,7 @@ public partial class Player {
                 () => {
                     saw |= InSnatch;
                     if (InSnatch || Time.time < retryAt || (saw && carrying.Value)) return; // won: no rematch
-                    retryAt = Time.time + 6; saw = false; Fresh(partner); Give(this); Bring(3);
+                    retryAt = Time.time + 6; saw = false; loose.Value = false; Fresh(partner); Give(this); Bring(3);
                     partner.TrySnatch(transform.position - partner.transform.position);
                 });
             Add("E:BUY", "This is your SHADY STASH vending machine (15 credits). Walk up to it and press E to buy a gadget with your credits.",

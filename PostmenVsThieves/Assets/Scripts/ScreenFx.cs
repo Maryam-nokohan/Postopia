@@ -124,7 +124,10 @@ public partial class Player {
     void LateUpdate() {
         var g = Game.I;
         if (!g || !IsSpawned) return;
-        if (IsLocal || (IsBot && IsServer)) CrossEdge(); // walk off one side, arrive on the other
+        if (IsLocal || (IsBot && IsServer)) {
+            CrossEdge(); // walk off one side, arrive on the other
+            KeepApart();
+        }
         if (Hands) {
             if (struggle.Value) Hands.Loop(Act.Tug);
             else if (licking.Value >= 0) Hands.Loop(Act.Reel);

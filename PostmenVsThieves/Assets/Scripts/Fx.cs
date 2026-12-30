@@ -80,8 +80,9 @@ public static class Fx {
         Block(PrimitiveType.Cube, t, new Vector3(0, 1.45f, .22f), new Vector3(.34f, .14f, .06f), Color.red, null);
         foreach (int s in new[] { -1, 1 }) Block(PrimitiveType.Cube, t, new Vector3(s * .42f, 1, .3f), new Vector3(.12f, .12f, .65f), coat, null);
         }
-        t.gameObject.layer = 2; // solid to players, ignored by the game's raycasts
+        t.gameObject.layer = 2; // ignored by the game's raycasts
         var body = t.gameObject.AddComponent<CapsuleCollider>(); body.center = Vector3.up; body.radius = .35f; body.height = 2;
+        body.isTrigger = true; // a solid cowboy moved onto you shoves you into walls or up on his head
         t.gameObject.SetActive(false);
         return t;
     }

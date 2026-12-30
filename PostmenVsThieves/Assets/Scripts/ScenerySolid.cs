@@ -1,12 +1,20 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Gives parked cars and other person-height scenery a collider matching its shape.
 // Works on the original objects under City/Geometry (CityBoost only merges what you see).
 // Creates itself; nothing to add in the scene.
 public class ScenerySolid : MonoBehaviour {
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Create() => new GameObject("Solid Scenery", typeof(ScenerySolid));
+    // sceneLoaded, not AfterSceneLoad: that one runs only for the first scene, which is the main menu
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Hook() { SceneManager.sceneLoaded -= Boot; SceneManager.sceneLoaded += Boot; }
+    static void Boot(Scene scene, LoadSceneMode mode) {
+        if (mode == LoadSceneMode.Single && GameObject.Find("City")) new GameObject("Solid Scenery", typeof(ScenerySolid));
+    }
+
+    // always solid, whatever their size: street lights, poles, sign posts, trees and geysers
+    static readonly string[] Always = { "D_Lamp", "D_Pole", "D_AdPost", "x_stem", "x_crown", "D_Geyser" };
 
     IEnumerator Start() {
         for (int i = 0; i < 5; i++) yield return null; // let Globe trim the map edges first
@@ -26,9 +34,11 @@ public class ScenerySolid : MonoBehaviour {
             if (!filter.sharedMesh || go.GetComponentInParent<Mover>() || go.GetComponentInParent<Blink>() || go.GetComponent<LadderZone>()) continue;
             var n = go.name;
             if (n.StartsWith("Citizen") || n.StartsWith("PatrolBot") || n.StartsWith("Dog")) continue; // already solid
+            if (System.Array.Exists(Always, a => n.StartsWith(a))) { if (MakeSolid(go)) added++; continue; }
             var b = WorldBounds(filter);
-            // street level, taller than a kerb, and big enough to matter
-            if (b.min.y > 2.5f || b.max.y < .5f || b.size.y < .4f || Mathf.Max(b.size.x, b.size.z) < 1.2f) continue;
+            // anything you can reach by jumping, taller than a kerb, and big enough to matter
+            if (n.StartsWith("D_Hang") || n.StartsWith("D_Graffiti") || n.StartsWith("D_Decal") || n.StartsWith("D_Litter") || n.StartsWith("D_BrokenCan")) continue; // flat or soft
+            if (b.min.y > 4.2f || b.max.y < .5f || b.size.y < .4f || Mathf.Max(b.size.x, b.size.z) < .6f) continue;
             if (MakeSolid(go)) added++;
         }
         Debug.Log($"Solid scenery v2: {cars} parked cars, {added} other objects");

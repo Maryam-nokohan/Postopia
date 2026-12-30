@@ -165,8 +165,10 @@ public class CityBoost : MonoBehaviour {
         var sun = RenderSettings.sun;
         if (sun) { // lower sun, longer sunset shadows
             sun.transform.rotation = Quaternion.LookRotation(new Vector3(.87f, -.4f, .27f));
-            sun.intensity = 1.05f; sun.shadowBias = .04f; sun.shadowNormalBias = .3f;
+            sun.intensity = 1.05f; sun.shadowBias = .08f; sun.shadowNormalBias = .6f; // less speckled self-shadowing
+            sun.shadowStrength = .65f; // shadows stay readable instead of going black
         }
+        RenderSettings.ambientLight = new Color(.45f, .39f, .66f); // lifts everything that is in shade
         probe = new GameObject("Reflections").AddComponent<ReflectionProbe>(); probe.transform.SetParent(transform);
         probe.mode = ReflectionProbeMode.Realtime; probe.refreshMode = ReflectionProbeRefreshMode.ViaScripting;
         probe.timeSlicingMode = ReflectionProbeTimeSlicingMode.IndividualFaces;

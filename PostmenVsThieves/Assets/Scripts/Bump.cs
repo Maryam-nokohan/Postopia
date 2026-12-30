@@ -1,7 +1,7 @@
 using UnityEngine;
 // Solid frogs, solid cars, and how fast you are really moving (for the speed lines).
 public partial class Player {
-    const float BodyGap = .95f, CarKnock = 16, CarLift = 8;
+    const float BodyGap = 1.05f, BodyTall = 2.1f, CarKnock = 16, CarLift = 8;
     Vector3 knock, lastSpot; float carSafeUntil, pace;
     static Mover[] cars; static float[] carTrack;
 
@@ -12,19 +12,55 @@ public partial class Player {
         FindCars();
         if (!(IsLocal || (IsBot && IsServer)) || !cc.enabled) return;
 
-        // nobody stands inside or on top of anybody else
-        foreach (var p in FindObjectsOfType<Player>()) {
-            if (p == this) continue;
-            var away = transform.position - p.transform.position;
-            float height = away.y; away.y = 0;
-            if (Mathf.Abs(height) > 2.1f || away.magnitude >= BodyGap) continue;
-            var dir = away.sqrMagnitude > .0001f ? away.normalized : Quaternion.Euler(0, (NetworkObjectId % 8) * 45, 0) * Vector3.forward;
-            float push = Mathf.Min(BodyGap - away.magnitude, (height > .7f ? 9 : 6) * dt);
-            cc.Move(dir * push);
-        }
         foreach (var car in cars) if (car && CarHits(car)) break;
         if (knock.sqrMagnitude > .05f) { cc.Move(knock * dt); knock *= Mathf.Exp(-3.5f * dt); }
     }
+
+    // Nobody stands inside or on top of anybody else. Unity's own capsule collisions let players
+    // step up onto each other, so they are switched off between players and handled here instead.
+    // Called from LateUpdate, after all walking, lunging and pulling is done.
+    Vector3 freeSpot; // the last place where I was not overlapping anyone
+    void KeepApart() {
+        if (!cc || !cc.enabled) return;
+        bool clear = true;
+        foreach (var p in FindObjectsOfType<Player>()) {
+            if (p == this) continue;
+            // repeated every frame: turning a controller off and on (teleports) forgets it
+            foreach (var other in p.GetComponentsInChildren<Collider>())
+                if (other.enabled && !other.isTrigger) Physics.IgnoreCollision(cc, other);
+            // Frogs never move a stork, and bots never move the person playing: they step out of the way
+            if (IsLocal && (p.IsBot || (IsPostman && !p.IsPostman))) continue;
+            if (!Overlaps(p, out var away, out float height)) continue;
+
+            // if we passed through each other in one frame (a lunge), go back to the side I came from
+            var before = Globe.Delta(p.transform.position, freeSpot); before.y = 0;
+            var side = (transform.position - freeSpot).sqrMagnitude < 9 && Vector3.Dot(away, before) < 0 ? before : away;
+            var dir = side.sqrMagnitude > .0001f ? side.normalized : Quaternion.Euler(0, (NetworkObjectId % 8) * 45, 0) * Vector3.forward;
+
+            // straight out first, then round the sides in case a wall is in the way
+            foreach (float turn in new[] { 0f, 60, -60, 120, -120, 180 }) {
+                if (!Overlaps(p, out away, out height)) break;
+                var step = Quaternion.Euler(0, turn, 0) * dir * BodyGap - away;
+                if (height > .8f) step = Vector3.ClampMagnitude(step, 12 * Time.deltaTime); // slide off a head
+                Nudge(step);
+                if (height > .8f) break;
+            }
+            // boxed in (a tight corner): go back to where I was, so I simply can't walk into them
+            if (Overlaps(p, out _, out height) && height <= .8f && (transform.position - freeSpot).sqrMagnitude < 9) {
+                var back = freeSpot - transform.position; back.y = 0;
+                Nudge(back);
+            }
+            if (Overlaps(p, out _, out _)) clear = false;
+        }
+        if (clear) freeSpot = transform.position;
+    }
+    bool Overlaps(Player p, out Vector3 away, out float height) {
+        away = Globe.Delta(p.transform.position, transform.position);
+        height = away.y; away.y = 0;
+        return Mathf.Abs(height) < BodyTall && away.magnitude < BodyGap - .02f;
+    }
+    // the tiny push down keeps cc.isGrounded true, so you can still jump while touching someone
+    void Nudge(Vector3 step) => cc.Move(vy <= 0 ? step + Vector3.down * .05f : step);
 
     // Moving cars and the train are solid: they always push you out of their way, and a hit throws you.
     bool CarHits(Mover car) {

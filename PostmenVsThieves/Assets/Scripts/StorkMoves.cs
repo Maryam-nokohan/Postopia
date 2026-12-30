@@ -137,10 +137,11 @@ public partial class Player {
         EndSnatch(thief);
         TugResultClientRpc(won); thief.TugResultClientRpc(!won);
         if (won) {
-            TakePackage(thief.parcel.Value, false); thief.carrying.Value = false; Gesture(Act.Catch);
-            thief.stumbleUntil.Value = g.Now + 1.2f; safeUntilTime.Value = g.Now + 4; credits.Value += 15;
-            TellClientRpc("SNATCHED IT BACK! Deliver it!"); thief.TellClientRpc("The stork pulled it out of your hands!");
-            g.Note(5, this, $"{storyName} stretched out and snatched the {ParcelName(parcel.Value)} from {thief.storyName}", Stat.Save);
+            var pull = thief.transform.position - transform.position; pull.y = 0;
+            thief.Drop(g, pull.normalized); // yanked loose: it floats, and you still have to grab it
+            thief.stumbleUntil.Value = g.Now + 1.2f; credits.Value += 15;
+            TellClientRpc("YANKED IT LOOSE! GRAB IT!"); thief.TellClientRpc("The stork pulled it out of your hands!");
+            g.Note(5, this, $"{storyName} stretched out and yanked away the {ParcelName(parcel.Value)} from {thief.storyName}", Stat.Save);
         } else {
             stumbleUntil.Value = g.Now + 1.5f; thief.safeUntilTime.Value = g.Now + 2;
             TellClientRpc("They pulled harder! You stumble."); thief.TellClientRpc("You won the tug-of-war. RUN!");

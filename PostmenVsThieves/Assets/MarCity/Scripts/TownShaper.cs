@@ -11,6 +11,36 @@ public static class TownShaper {
         var city = GameObject.Find("City");
         if (!city) return;
         Rename(city.transform);
+        SeparateAdLayers(city.transform);
+    }
+
+    // ---------- flickering ad boards ----------
+    // Their backing, frame and lettering sit at exactly the same depth, so the screen can't decide
+    // which to draw. Each colour with smaller pieces is lifted a hair in front of the bigger ones.
+    static void SeparateAdLayers(Transform city) {
+        var done = new Dictionary<Mesh, Mesh>();
+        foreach (var f in city.GetComponentsInChildren<MeshFilter>(true)) {
+            var source = f.sharedMesh;
+            if (!source || !source.isReadable || !f.name.StartsWith("D_Ad") || f.name.StartsWith("D_AdPost")) continue;
+            if (!done.TryGetValue(source, out var mesh)) {
+                mesh = done[source] = Object.Instantiate(source); mesh.name = source.name;
+                var v = mesh.vertices; var n = mesh.normals;
+                var layers = new List<(float face, int sub)>(); // the biggest single triangle of each colour
+                for (int s = 0; s < mesh.subMeshCount; s++) {
+                    var tri = mesh.GetTriangles(s); float face = 0;
+                    for (int i = 0; i < tri.Length; i += 3)
+                        face = Mathf.Max(face, Vector3.Cross(v[tri[i + 1]] - v[tri[i]], v[tri[i + 2]] - v[tri[i]]).magnitude);
+                    layers.Add((face, s));
+                }
+                layers.Sort((a, b) => b.face.CompareTo(a.face));
+                var moved = new bool[v.Length];
+                for (int rank = 1; rank < layers.Count; rank++)
+                    foreach (int i in mesh.GetTriangles(layers[rank].sub))
+                        if (!moved[i]) { moved[i] = true; v[i] += n[i] * (rank * .012f); }
+                mesh.vertices = v; mesh.RecalculateBounds();
+            }
+            f.sharedMesh = mesh;
+        }
     }
 
     // ---------- MAR -> MARE ----------

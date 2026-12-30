@@ -72,7 +72,7 @@ public partial class Player {
             if (Physics.Linecast(from, target, ~(1 << 2), QueryTriggerInteraction.Ignore)) continue;
             to = target; break;
         }
-        looseFrom.Value = from; looseTo.Value = Ground(to) + Vector3.up * .5f;
+        looseFrom.Value = from; looseTo.Value = Ground(to) + Vector3.up; // it hovers at chest height
         looseParcel.Value = parcel.Value; looseTime.Value = g.Now; loose.Value = true;
         carrying.Value = false; stumbleUntil.Value = g.Now + .8f;
         TellClientRpc("PECKED! Get it back!");
@@ -80,14 +80,14 @@ public partial class Player {
     Vector3 LoosePos {
         get {
             float k = Mathf.Clamp01((float)(Game.I.Now - looseTime.Value) / PopFlight);
-            return Vector3.Lerp(looseFrom.Value, looseTo.Value, k) + Vector3.up * Mathf.Sin(k * Mathf.PI) * 3;
+            return Vector3.Lerp(looseFrom.Value, looseTo.Value, k) + Vector3.up * Mathf.Sin(k * Mathf.PI); // a gentle drift out, not a fall
         }
     }
     void LooseTick(Game g) {
         float age = (float)(g.Now - looseTime.Value);
         if (!g.running.Value || age > LooseLife) {
             loose.Value = false;
-            if (looseParcel.Value == (int)Parcel.Golden) g.PlaceGolden(looseTo.Value + Vector3.up * .5f); // gold never disappears
+            if (looseParcel.Value == (int)Parcel.Golden) g.PlaceGolden(looseTo.Value); // gold never disappears
             return;
         }
         if (age < .35f) return;
@@ -123,8 +123,7 @@ public partial class Player {
         if (!looseProp || looseShown != looseParcel.Value) {
             if (looseProp) Destroy(looseProp);
             looseShown = looseParcel.Value;
-            looseProp = looseShown == (int)Parcel.Golden ? Pv.Package(null, LoosePos, 1.2f, looseShown)
-                : Model(looseShown == (int)Parcel.Chips ? "Chips" : "MareDrink", null, LoosePos, 3);
+            looseProp = Pv.Package(null, LoosePos, 1.2f, looseShown); // the whole box, whatever is inside
         }
         if (!looseBeam) {
             looseBeam = new GameObject("LooseBeam").AddComponent<LineRenderer>();
@@ -133,7 +132,8 @@ public partial class Player {
             looseBeam.startColor = new Color(.6f, 1, .1f, .8f); looseBeam.endColor = new Color(.6f, 1, .1f, 0);
         }
         var at = LoosePos;
-        looseProp.transform.position = at; looseProp.transform.rotation = Quaternion.Euler(0, Time.time * 240, 15);
+        at += Vector3.up * (Mathf.Sin(Time.time * 3) * .2f - .2f); // bobs and turns like the golden parcel
+        looseProp.transform.position = at; looseProp.transform.rotation = Quaternion.Euler(0, Time.time * 60, 0);
         looseBeam.SetPosition(0, at); looseBeam.SetPosition(1, at + Vector3.up * 9);
     }
     // is a stork about to hit me?

@@ -14,6 +14,15 @@ public partial class Player {
     static bool Blocked(Vector3 from, Vector3 dir) => Physics.SphereCast(from, .35f, dir, out var h, 1.2f, ~(1 << 2), QueryTriggerInteraction.Ignore) && !h.collider.GetComponentInParent<Player>();
     static Vector3 Ground(Vector3 p) => Physics.Raycast(p + Vector3.up * 2, Vector3.down, out var h, 6, ~(1 << 2), QueryTriggerInteraction.Ignore) ? h.point : p;
 
+    // the direction nearest to "dir" where a cowboy fits without going into a wall or an object
+    static Vector3 OpenSide(Vector3 from, Vector3 dir, float reach) {
+        foreach (float turn in new[] { 0f, 30, -30, 60, -60, 90, -90, 135, -135, 180 }) {
+            var d = Quaternion.Euler(0, turn, 0) * dir;
+            if (!Physics.SphereCast(from + Vector3.down * .3f, .35f, d, out _, reach, ~(1 << 2), QueryTriggerInteraction.Ignore)) return d;
+        }
+        return dir;
+    }
+
     void ServerTick(Game g) {
         GadgetServerTick(g);
         GumTick(g);
@@ -101,7 +110,7 @@ public partial class Player {
                     var away = Cow(i).Value - transform.position; away.y = 0;
                     if (away.sqrMagnitude < .01f) away = -look;
                     float reach = IsLocal ? CowboyReach : 1.1f; // onlookers see him closer, so both pairs of hands meet the box
-                    var spot = transform.position + away.normalized * reach;
+                    var spot = transform.position + OpenSide(transform.position, away.normalized, reach) * reach;
                     float height = Mathf.Max(0, transform.position.y - 1 - Ground(transform.position).y - .12f);
                     var next = Vector3.Lerp(was, spot, 1 - Mathf.Exp(-25 * Time.deltaTime));
                     next.y = Ground(spot).y + height;

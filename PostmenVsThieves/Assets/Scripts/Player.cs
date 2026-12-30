@@ -47,7 +47,7 @@ public partial class Player : NetworkBehaviour {
         if (Camera.main) { menuCamera = Camera.main.gameObject; menuCamera.SetActive(false); }
         cam = new GameObject("FPSCamera").AddComponent<Camera>();
         cam.transform.SetParent(transform, false); cam.transform.localPosition = Vector3.up * .7f;
-        cam.nearClipPlane = .05f; localCam = cam;
+        cam.nearClipPlane = .1f; localCam = cam; // .05 made distant surfaces flicker
         if (!FindObjectOfType<AudioListener>()) cam.gameObject.AddComponent<AudioListener>(); // for the new sounds
         gameObject.layer = 2;
         CreateMap(); SetupView(); SetupHands();
