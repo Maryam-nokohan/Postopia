@@ -1030,6 +1030,8 @@ Animation:
   - {fileID: -623603649343465320, guid: 027165761fa35495a965ceb3e284ae90, type: 3}
   - {fileID: -623603649343465320, guid: 39ea6418142114b0faa57072243ebcbe, type: 3}
   - {fileID: -623603649343465320, guid: 30fe3d14b7dad444dbfa8690ab4d8379, type: 3}
+  - {fileID: -623603649343465320, guid: 7ac848e122e05744295813ef904b915b, type: 3}
+  - {fileID: -623603649343465320, guid: 829e0fbc27776db4bb00dcf0ee587b0a, type: 3}
   m_WrapMode: 0
   m_PlayAutomatically: 1
   m_AnimatePhysics: 0

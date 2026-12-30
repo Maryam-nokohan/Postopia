@@ -1,6 +1,6 @@
 using UnityEngine;
 // Arm animations for the frog rig: two-bone IK laid on top of the idle / run clips.
-public enum Act { None, Hold, Throw, Catch, Pickup, Drink, Lash, Reel, Punch, Sling, Peck, Type, Tug, Cheer }
+public enum Act { None, Hold, Throw, Catch, Pickup, Drink, Lash, Reel, Punch, Sling, Peck, Type, Tug, Cheer, Flap }
 [DefaultExecutionOrder(200)]
 public class HandAnim : MonoBehaviour {
     Transform rUp, rLow, rEnd, lUp, lLow, lEnd, frame; bool firstPerson; FrogAnim mover;
@@ -35,6 +35,7 @@ public class HandAnim : MonoBehaviour {
         Act.Sling => new[] { (0f, V(.1f, -.14f, .42f), V(-.07f, -.1f, .5f)), (.2f, V(.13f, -.09f, .2f), V(-.07f, -.08f, .53f)), (.3f, V(.16f, -.14f, .14f), V(-.07f, -.1f, .5f)), (.5f, V(.2f, -.3f, .4f), V(-.2f, -.3f, .4f)) },
         Act.Peck => new[] { (0f, V(.3f, -.2f, .3f), V(-.3f, -.2f, .3f)), (.25f, V(.43f, -.28f, .05f), V(-.43f, -.28f, .05f)), (.65f, V(.43f, -.26f, .06f), V(-.43f, -.26f, .06f)), (.85f, V(.22f, -.3f, .35f), V(-.22f, -.3f, .35f)) },
         Act.Cheer => new[] { (0f, V(.2f, -.2f, .4f), V(-.2f, -.2f, .4f)), (.2f, V(.3f, .08f, .42f), V(-.3f, .08f, .42f)), (.4f, V(.28f, -.02f, .44f), V(-.28f, -.02f, .44f)), (.6f, V(.3f, .1f, .42f), V(-.3f, .1f, .42f)), (1f, V(.2f, -.3f, .38f), V(-.2f, -.3f, .38f)) },
+        Act.Flap => new[] { (0f, V(.3f, -.15f, .35f), V(-.3f, -.15f, .35f)), (.1f, V(.5f, .18f, .3f), V(-.5f, .18f, .3f)), (.22f, V(.42f, -.35f, .35f), V(-.42f, -.35f, .35f)), (.34f, V(.5f, .16f, .3f), V(-.5f, .16f, .3f)), (.48f, V(.3f, -.3f, .4f), V(-.3f, -.3f, .4f)) },
         _ => null };
     static void Cycle(Act a, out Vector3 r, out Vector3 l) {
         float t = Time.time;

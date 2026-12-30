@@ -10,7 +10,7 @@ public partial class Player {
         hand.localPosition = new Vector3(.28f, -.25f, .55f); offHand.localPosition = new Vector3(-.28f, -.25f, .55f);
     }
     void ReadInput() {
-        usePressed = false;
+        usePressed = flapPressed = snatchPressed = false;
         if (Input.GetKeyDown(KeyCode.Escape)) {
             if (bagOpen) SetBag(false); else if (mapOpen) SetMap(false); else if (!intro) SetPause(!paused);
         }
@@ -20,6 +20,8 @@ public partial class Player {
             else if (OverMinimap) SetMap(true);
             else if (!ResultOpen) Cursor.lockState = CursorLockMode.Locked;
         }
+        flapPressed = !mapOpen && !bagOpen && Cursor.lockState == CursorLockMode.Locked && Input.GetMouseButtonDown(1);
+        snatchPressed = !mapOpen && !bagOpen && Input.GetKeyDown(KeyCode.R);
         grabPressed = Input.GetKeyDown(KeyCode.E);
         passPressed = Input.GetKeyDown(KeyCode.G);
         jumpPressed = Input.GetKeyDown(KeyCode.Space);

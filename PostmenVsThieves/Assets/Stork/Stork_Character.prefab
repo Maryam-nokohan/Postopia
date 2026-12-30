@@ -283,6 +283,8 @@ Animation:
   - {fileID: -623603649343465320, guid: 1f573664d3bb442d280efe79a052751a, type: 3}
   - {fileID: -623603649343465320, guid: ab3e64046d67d414eb84561d474031ca, type: 3}
   - {fileID: -623603649343465320, guid: 36edc07c4b36e4101abb714ed2118e61, type: 3}
+  - {fileID: -623603649343465320, guid: 8b185e90001b021458db9eed75bc98e0, type: 3}
+  - {fileID: -623603649343465320, guid: 533bee0af61dcee40bb776aa78c22be8, type: 3}
   m_WrapMode: 0
   m_PlayAutomatically: 1
   m_AnimatePhysics: 0

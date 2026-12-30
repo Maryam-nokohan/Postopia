@@ -97,6 +97,8 @@ public partial class Game {
         var go = Instantiate(NetworkManager.NetworkConfig.PlayerPrefab);
         var p = go.GetComponent<Player>();
         p.team.Value = team; p.slot.Value = slot; // set before spawning, so the right character is built
+        int who = bot ? -1 : IndexOf(id);
+        p.storyName = who >= 0 ? members[who].name.ToString() : (team == 0 ? "Stork bot " : "Frog bot ") + (slot + 1);
         if (bot) {
             go.name = (team == 0 ? "Bot_Postman_" : "Bot_Thief_") + slot;
             p.IsBot = true; p.botSlot = slot;
@@ -106,7 +108,7 @@ public partial class Game {
     public bool CanReturnToLobby => IsServer && !starting && !inLobby.Value && !(running.Value && endTime.Value - Now > matchSeconds);
     public void ReturnToLobby() {
         if (!CanReturnToLobby) return;
-        running.Value = false; portalOn.Value = portalWarn.Value = false; jamUntil.Value = 0; endTime.Value = 0;
+        running.Value = false; goldenOut.Value = false; matchStory = ""; portalOn.Value = portalWarn.Value = false; jamUntil.Value = 0; endTime.Value = 0;
         foreach (var p in FindObjectsOfType<Player>()) p.NetworkObject.Despawn(true);
         for (int i = 0; i < members.Count; i++) { var m = members[i]; m.ready = false; members[i] = m; }
         inLobby.Value = true;

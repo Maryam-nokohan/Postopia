@@ -8,7 +8,7 @@ public partial class Player {
     HandAnim hands; LineRenderer[] speedTrail; static Texture2D vignette;
     float flashUntilFx, bigUntil, hackedAt = -9, trailAt, botHack; Color flashColour; string big = "";
     bool wasJammed, wasFast; Transform[] beacons;
-    readonly GameObject[] held = new GameObject[3], shown = new GameObject[3];
+    readonly GameObject[] held = new GameObject[4], shown = new GameObject[4];
 
     HandAnim Hands => hands ? hands : hands = GetComponentInChildren<HandAnim>();
     FrogVisual visual; FrogVisual Visual => visual ? visual : visual = GetComponent<FrogVisual>();
@@ -32,7 +32,7 @@ public partial class Player {
     void HideParcel() { foreach (var p in held) if (p) p.SetActive(false); }
     void ShowParcel() {
         bool has = ShowsBox && Visual.Ready;
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             bool on = has && parcel.Value == i;
             if (on && !held[i]) {
                 held[i] = Pv.Package(hand, new Vector3(-.24f, -.04f, 0), .3f, i);
@@ -55,7 +55,7 @@ public partial class Player {
             safeRing = Fx.Circle(transform, 1, .08f, new Color(.25f, .9f, .5f)).gameObject;
             safeRing.transform.localPosition = Vector3.down * .9f;
         }
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 4; i++) {
             bool on = IsSpawned && carrying.Value && !IsLocal && parcel.Value == i && Visual.Ready;
             if (on && !shown[i]) {
                 shown[i] = Pv.Package(transform, new Vector3(0, -.05f, .55f), .62f, i);

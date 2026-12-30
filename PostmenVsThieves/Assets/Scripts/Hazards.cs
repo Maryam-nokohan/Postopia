@@ -18,6 +18,13 @@ public partial class Player {
         GadgetServerTick(g);
         GumTick(g);
         PeckServerTick(g);
+        // a tug-of-war freezes everything else, for the stork and for the thief
+        if (snatching.Value >= 0) { SnatchServerTick(g); return; }
+        if (snatchedBy.Value >= 0) {
+            var stork = ById(snatchedBy.Value);
+            if (!stork || stork.snatching.Value != (long)NetworkObjectId) snatchedBy.Value = -1;
+            return;
+        }
         // cowboys wait until a tongue fight is over
         if (tonguedBy.Value >= 0) { TongueServerTick(g); return; }
         if (licking.Value >= 0) {

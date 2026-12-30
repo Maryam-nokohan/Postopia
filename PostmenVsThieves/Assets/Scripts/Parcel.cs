@@ -1,18 +1,28 @@
 using Unity.Netcode;
 using UnityEngine;
 // What you carry (drink, chips or both), delivery streaks, and throwing it to a teammate.
-public enum Parcel { Drink, Chips, Combo }
+public enum Parcel { Drink, Chips, Combo, Golden }
 public partial class Player {
     public NetworkVariable<int> parcel = new(), streak = new();
     public NetworkVariable<bool> relayed = new(); // thrown by a teammate: +1 point
     const float PassRange = 25, PassAim = 40, PassFlight = .55f, PassCooldown = 4;
     double passReady;
 
-    public static string ParcelName(int p) => p == (int)Parcel.Chips ? "CRISP CHIPS" : p == (int)Parcel.Combo ? "MARE COMBO" : Brands.Drink;
-    public static int DeliveryPoints(int p) => p == (int)Parcel.Combo ? 3 : 2;
-    public static int DeliveryCredits(int p) => p == (int)Parcel.Chips ? 45 : p == (int)Parcel.Combo ? 60 : 30;
-    public static int StashPoints(int p) => p == (int)Parcel.Combo ? 5 : 4;
-    float ParcelSpeed => !carrying.Value ? 1 : parcel.Value == (int)Parcel.Chips ? 1.08f : parcel.Value == (int)Parcel.Combo ? .88f : 1;
+    public static string ParcelName(int p) => p == (int)Parcel.Golden ? "GOLDEN PARCEL" : p == (int)Parcel.Chips ? "CRISP CHIPS" : p == (int)Parcel.Combo ? "MARE COMBO" : Brands.Drink;
+    public static int DeliveryPoints(int p) => p == (int)Parcel.Golden ? 6 : p == (int)Parcel.Combo ? 3 : 2;
+    public static int DeliveryCredits(int p) => p == (int)Parcel.Golden ? 80 : p == (int)Parcel.Chips ? 45 : p == (int)Parcel.Combo ? 60 : 30;
+    public static int StashPoints(int p) => p == (int)Parcel.Golden ? 6 : p == (int)Parcel.Combo ? 5 : 4;
+    float ParcelSpeed => !carrying.Value ? 1 : parcel.Value == (int)Parcel.Chips ? 1.08f : parcel.Value == (int)Parcel.Combo ? .88f : parcel.Value == (int)Parcel.Golden ? .92f : 1;
+
+    [System.NonSerialized] public string storyName = "Someone"; // server: name used in the match story
+    LineRenderer carryBeam;
+    public void TakeGolden() { sips.Value = 0; TakePackage((int)Parcel.Golden, false); Gesture(Act.Catch); }
+    void CarryBeam() { // everyone can see who has the gold
+        bool on = IsSpawned && carrying.Value && parcel.Value == (int)Parcel.Golden && !IsLocal;
+        if (!on) { if (carryBeam) Destroy(carryBeam.gameObject); return; }
+        if (!carryBeam) carryBeam = Game.Beam();
+        carryBeam.SetPosition(0, transform.position + Vector3.up * 1.6f); carryBeam.SetPosition(1, transform.position + Vector3.up * 30);
+    }
 
     public void PickUp() {
         float roll = Random.value;

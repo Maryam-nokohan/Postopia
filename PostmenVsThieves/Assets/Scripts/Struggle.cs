@@ -65,7 +65,11 @@ public partial class Player {
     void EndStruggle(Game g, bool won) {
         struggle.Value = false; cue.Value = -1; posse.Value = false;
         warnUntil = g.Now + (won ? SafeAfterWin : 3);
-        if (!won) { carrying.Value = false; streak.Value = 0; }
+        if (!won) {
+            g.Note(2, this, $"A street thief robbed {storyName}", Stat.None);
+            if (parcel.Value == (int)Parcel.Golden) g.PlaceGolden(Cow(thiefIndex.Value).Value + Vector3.up); // he drops the gold
+            carrying.Value = false; streak.Value = 0;
+        }
         EscapeClientRpc(Cow(0).Value, Cow(1).Value, Cow(2).Value, thiefIndex.Value, won);
     }
 

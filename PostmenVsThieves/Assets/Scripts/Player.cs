@@ -48,6 +48,7 @@ public partial class Player : NetworkBehaviour {
         cam = new GameObject("FPSCamera").AddComponent<Camera>();
         cam.transform.SetParent(transform, false); cam.transform.localPosition = Vector3.up * .7f;
         cam.nearClipPlane = .05f; localCam = cam;
+        if (!FindObjectOfType<AudioListener>()) cam.gameObject.AddComponent<AudioListener>(); // for the new sounds
         gameObject.layer = 2;
         CreateMap(); SetupView(); SetupHands();
         can = Model("MareDrink", hand, new Vector3(0, -.14f, 0), 1); can.SetActive(false); // the package box replaced this bottle
@@ -59,6 +60,7 @@ public partial class Player : NetworkBehaviour {
         if (looseProp) Destroy(looseProp);
         if (looseBeam) Destroy(looseBeam.gameObject);
         if (tongue) Destroy(tongue.gameObject);
+        if (carryBeam) Destroy(carryBeam.gameObject);
         if (!IsLocal) return;
         ForgetGum();
         EndVision();
@@ -86,6 +88,8 @@ public partial class Player : NetworkBehaviour {
         TongueVisual();
         LooseVisual();
         GumVisual();
+        MovesVisual();
+        CarryBeam();
         BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
@@ -98,6 +102,7 @@ public partial class Player : NetworkBehaviour {
         if (struggle.Value || InTongueFight) { SetBag(false); EndWallWalk(Vector3.zero, true); }
         if (struggle.Value) { StruggleUpdate(); return; }
         EndStruggleView();
+        if (InSnatch) { EndTongueView(); SnatchUpdate(); return; }
         if (InTongueFight) { TongueUpdate(); return; }
         EndTongueView();
         LaptopUpdate();
@@ -112,6 +117,8 @@ public partial class Player : NetworkBehaviour {
         if (!g.running.Value) return;
         if (grabPressed && !ClawUse()) { if (IsPostman) LungeServerRpc(aimDir); else TongueServerRpc(aimDir); }
         if (passPressed && carrying.Value) PassServerRpc(aimDir);
+        if (IsPostman && flapPressed) FlapServerRpc();
+        if (IsPostman && snatchPressed) SnatchServerRpc(aimDir);
         if (usePressed) {
             if (!IsPostman && Time.time >= stoneReady) {
                 stoneReady = Time.time + 3.5f;
@@ -165,19 +172,18 @@ public partial class Player : NetworkBehaviour {
             if (Physics.Linecast(from, p.transform.position + Vector3.up * .4f, out var wall, ~(1 << 2), QueryTriggerInteraction.Ignore) && !wall.collider.GetComponentInParent<Player>()) continue;
             hit = p; best = angle;
         }
-        StoneClientRpc(from, hit ? hit.transform.position + Vector3.up * .8f : from + dir * 24);
-        if (!hit) return;
-        if (hit.Safe) { TellClientRpc("They just escaped. Stones bounce off for now!"); return; }
-        if (g.Now < hit.noStunUntil) { TellClientRpc("Too soon! They're shaking off the last one."); return; }
-        hit.dizzyUntil.Value = g.Now + 4; hit.noStunUntil = g.Now + 4 + DizzyImmunity;
-        hit.TellClientRpc("BONK! You're dizzy!"); TellClientRpc(hit.carrying.Value ? "Direct hit! Get close and press E!" : "Direct hit!");
+        if (!hit) { StoneClientRpc(from, from + dir * 24, 0); return; }
+        float flight = Mathf.Clamp(Vector3.Distance(from, hit.transform.position) / StoneSpeed, StoneMinFlight, StoneMaxFlight);
+        StoneClientRpc(from, hit.transform.position + Vector3.up * .8f, flight);
+        hit.StoneComingClientRpc(flight);
+        StartCoroutine(StoneLands(hit, flight));
     }
-    [ClientRpc] void StoneClientRpc(Vector3 a, Vector3 b) {
-        if (IsLocal) { Fx.Stone(muzzle ?? a, b); return; }
+    [ClientRpc] void StoneClientRpc(Vector3 a, Vector3 b, float seconds) {
+        if (IsLocal && !IsPostman) { Fx.Stone(muzzle ?? a, b, seconds); muzzle = null; return; }
         if (!remoteSling && GetComponentInChildren<HandAnim>())
             remoteSling = Slingshot.Create(new GameObject("RemoteSlingshot"), transform, transform, false);
         if (remoteSling) { remoteSling.transform.SetParent(transform, false); remoteSling.PlayRemote(); }
-        Fx.Stone(a, b);
+        Fx.Stone(a, b, seconds);
     }
     System.Collections.IEnumerator Cinematic() {
         intro = true;

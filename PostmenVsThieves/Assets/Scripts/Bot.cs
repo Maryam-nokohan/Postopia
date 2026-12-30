@@ -19,6 +19,7 @@ public partial class Player {
 
     void BotUpdate(Game g) {
         if (struggle.Value) { BotStruggle(g); botLastPos = transform.position; return; }
+        if (InSnatch) { BotSnatch(); botLastPos = transform.position; return; }
         if (InTongueFight) { BotTongue(g); botLastPos = transform.position; return; }
         bool playing = g.running.Value && g.endTime.Value - g.Now <= g.matchSeconds; // waits out the intro
         if (!playing) { route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
@@ -27,6 +28,12 @@ public partial class Player {
         if (opponent) BotAttack(g, opponent);
         else botInReachSince = -1;
         if (!carrying.Value && FindLoose(out var drop) && Vector3.Distance(drop, transform.position) < 50) goal = drop;
+        if (IsPostman && !carrying.Value && !Dizzy && TongueToCut(out var cut)) { // save a teammate
+            goal = cut;
+            if (Vector3.Distance(cut, transform.position) < 9 && Time.time >= botGrabAt) { botGrabAt = Time.time + BotGrabCooldown; Lunge(cut - transform.position); }
+        }
+        var gold = g.goldenPos.Value;
+        if (g.goldenOut.Value && !carrying.Value && (botSlot == 0 || Vector3.Distance(gold, transform.position) < 35)) goal = gold;
         bool incoming = Incoming();
         if (incoming && !botSawLunge && cc.isGrounded && Random.value < .35f) vy = jump; // sometimes dodges
         botSawLunge = incoming;
@@ -63,6 +70,9 @@ public partial class Player {
             var from = transform.position + Vector3.up * .7f;
             var aim = target.transform.position + Vector3.up * .4f - from;
             StoneServerRpc(from, Quaternion.Euler(0, Random.Range(-BotAimError, BotAimError), 0) * aim.normalized);
+        }
+        if (IsPostman && !carrying.Value && CanSnatch(target) && to.magnitude < SnatchRange - .5f && Time.time >= botSnatchAt) {
+            botSnatchAt = Time.time + Random.Range(2f, 4f); TrySnatch(to);
         }
         // then tongue them; a postman pecks a stolen package back
         bool reach = !carrying.Value && !Dizzy && (IsPostman ? !target.Safe && to.magnitude < 9 && Mathf.Abs(to.y) < 1.5f

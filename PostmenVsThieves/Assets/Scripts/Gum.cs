@@ -37,6 +37,7 @@ public partial class Player {
             if (g.Now < gum[i].armed || Mathf.Abs(to.y) > GumHeight || new Vector2(to.x, to.z).magnitude > GumRadius) continue;
             stickyUntil.Value = g.Now + GumTime;
             TellClientRpc("Yuck! Stuck in sticky gum!");
+            g.Note(2, this, $"{storyName} walked straight into sticky gum", Stat.None);
             if (gum[i].thief) gum[i].thief.TellClientRpc("Your gum caught a postman!");
             GumGoneClientRpc(gum[i].id, true); gum.RemoveAt(i);
             return;

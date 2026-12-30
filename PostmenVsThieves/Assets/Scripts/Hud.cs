@@ -66,7 +66,7 @@ public partial class Player {
             var to = p.transform.position - transform.position;
             if (!IsPostman && CanTongue(p) && to.magnitude <= TongueRange && Vector3.Angle(Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up), Vector3.ProjectOnPlane(to, Vector3.up)) < TongueAim)
                 Card(new Rect(mid - 230, H / 2 + 100, 460, 60), "E: TONGUE GRAB!", new Color(1, .35f, .55f), 30);
-            else if (IsPostman && !p.Safe && to.magnitude <= 11)
+            else if (IsPostman && !p.Safe && to.magnitude <= 11 && !(CanSnatch(p) && SnatchInReach(p, cam.transform.forward)))
                 Card(new Rect(mid - 230, H / 2 + 100, 460, 60), "AIM + E: PECK!", new Color(1, .82f, .2f), 30);
         }
     }
@@ -80,6 +80,7 @@ public partial class Player {
         if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
         Color team = IsPostman ? new Color(.25f, .65f, 1) : new Color(1, .3f, .35f);
         if (struggle.Value) { StruggleHud(W, H); return; }
+        if (InSnatch) { SnatchHud(W, H); return; }
         if (InTongueFight) { TongueHud(W, H); return; }
         if (mapOpen) { DrawFullMap(); return; }
         if (!Jammed) { Dot(GoalPos, Color.green); Dot(transform.position, Color.white); }
@@ -92,6 +93,11 @@ public partial class Player {
         else if (closest) Marker(closest, W, H);
         if (!Jammed && FindLoose(out var lost)) Dot(lost, Color.yellow);
         if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
+        if (!Jammed && g.goldenOut.Value) {
+            var gold = g.goldenPos.Value;
+            Dot(gold, new Color(1, .7f, 0));
+            Card(new Rect(mid - 230, 342, 460, 34), $"GOLDEN PARCEL  6 pts  {Vector3.Distance(transform.position, gold):0} m", new Color(1, .75f, .1f), 20);
+        }
         if (flag.HasValue && !Jammed) {
             Dot(flag.Value, Color.yellow);
             var next = route.Count > 1 ? route[1] : flag.Value;
@@ -118,14 +124,16 @@ public partial class Player {
         }
         GadgetHud(mid, H);
         TheftHud(mid, H);
+        StorkHud(mid, H);
         StruggleResult(W);
+        TugResult(W);
 
         if (Time.time < msgUntil) Card(new Rect(mid - 340, 180, 680, 54), msg, Color.yellow, 24);
         TabBadge(W, H);
         // key help only at the start of a match
         if (!g.running.Value) helpUntil = 0;
         else if (helpUntil == 0) helpUntil = Time.time + 20;
-        if (Time.time < helpUntil) Card(new Rect(18, H - 90, 250, 60), IsPostman ? "E  peck    G  throw" : "Click  sling    E  tongue    G  throw", team, 17);
+        if (Time.time < helpUntil) Card(new Rect(18, H - 90, 460, 60), IsPostman ? "Right click  flap    E  peck    R  neck    G  throw" : "Click  sling    E  tongue    G  throw", team, 17);
         if (!g.running.Value) Card(new Rect(mid - 300, H / 2 - 120, 600, 90), IsServer ? "WAITING FOR PLAYERS   ENTER: start" : "WAITING FOR THE HOST", team, 28);
         Fill(new Rect(mid - 2, H / 2 - 9, 4, 18), Color.white); Fill(new Rect(mid - 9, H / 2 - 2, 18, 4), Color.white);
         CelebrateHud(W, H);

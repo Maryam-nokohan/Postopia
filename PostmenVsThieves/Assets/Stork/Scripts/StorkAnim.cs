@@ -11,6 +11,7 @@ public class StorkAnim : MonoBehaviour {
     [System.NonSerialized] public float raise; // 0 to 1: brings the first-person hands up to the mouth
 
     Animation anim; Player player; Transform view, parcelSocket, itemSocket; bool firstPerson;
+    float neckFrom = -1;
     string state = ""; float boxGrip, itemGrip, looseUntil;
 
     public void Setup(Player owner, Transform frame, bool local) {
@@ -18,7 +19,7 @@ public class StorkAnim : MonoBehaviour {
         anim = GetComponent<Animation>();
         anim.playAutomatically = false; anim.Stop();
         anim.cullingType = AnimationCullingType.AlwaysAnimate;
-        foreach (AnimationState s in anim) s.wrapMode = s.name == "Jump" || s.name == "Peck" ? WrapMode.ClampForever : WrapMode.Loop;
+        foreach (AnimationState s in anim) s.wrapMode = s.name == "Jump" || s.name == "Peck" || s.name == "NeckStretch" ? WrapMode.ClampForever : WrapMode.Loop;
         foreach (var r in GetComponentsInChildren<SkinnedMeshRenderer>()) r.updateWhenOffscreen = true;
         parcelSocket = Bone("ParcelSocket"); itemSocket = Bone("SmallItemSocket");
         // jumping or pecking must not shake the load out of the hands, so these keep the arms in place
@@ -40,12 +41,17 @@ public class StorkAnim : MonoBehaviour {
         bool box = player && player.ShowsBox, item = player && player.ShowsItem, moving = speed > .5f;
         float lunge = player ? player.LungeAge : 99;
         string load = box ? "Carry_" : item ? "OneHand_" : "";
-        string next = lunge >= 0 && lunge < PeckLength ? "Peck" : !grounded ? "Jump"
+        bool neck = player && player.NeckOut; // neck snatch holds the peck at full stretch
+        if (!neck) neckFrom = -1; else if (neckFrom < 0) neckFrom = Time.time;
+        bool clips = anim["NeckStretch"] != null && anim["Tug"] != null;
+        anim["Peck"].speed = neck && !clips ? 0 : 1;
+        string next = neck && clips ? (Time.time - neckFrom < .22f ? "NeckStretch" : "Tug")
+            : neck || (lunge >= 0 && lunge < PeckLength) ? "Peck" : !grounded ? "Jump"
             : moving ? (load == "" ? "Run" : load + "Sprint") : load + "Idle";
         if (moving && next != "Peck" && next != "Jump") anim[next].speed = Mathf.Clamp(speed / 6f, .6f, 1.6f);
         if (next != state) {
-            if (next == "Peck") anim[next].time = lunge;
-            else if (next == "Jump") anim[next].time = 0;
+            if (next == "Peck") anim[next].time = neck ? .35f : lunge;
+            else if (next == "Jump" || next == "NeckStretch" || next == "Tug") anim[next].time = 0;
             else if (Strides(next) && Strides(state)) anim[next].normalizedTime = anim[state].normalizedTime; // keep the feet in step
             anim.CrossFade(next, next == "Peck" ? .06f : .15f); state = next;
         }

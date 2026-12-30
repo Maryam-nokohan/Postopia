@@ -85,13 +85,13 @@ public static class Fx {
         t.gameObject.SetActive(false);
         return t;
     }
-    public static void Stone(Vector3 a, Vector3 b) {
+    public static void Stone(Vector3 a, Vector3 b, float seconds = 0) {
         var o = Slingshot.MakeStone(null, .2f); o.transform.position = a;
         o.AddComponent<Spin>();
         var trail = o.AddComponent<TrailRenderer>(); trail.sharedMaterial = Flat; trail.time = .12f;
         trail.startWidth = .09f; trail.endWidth = 0;
         trail.startColor = new Color(1, .9f, .6f, .7f); trail.endColor = new Color(1, .9f, .6f, 0);
-        var f = o.AddComponent<Flight>(); f.from = a; f.to = b;
+        var f = o.AddComponent<Flight>(); f.from = a; f.to = b; f.duration = seconds;
     }
     public static void Spray(Vector3 at, Vector3 dir, Color c) {
         var ps = Particles(at, c, .45f, 11, .7f, .15f);

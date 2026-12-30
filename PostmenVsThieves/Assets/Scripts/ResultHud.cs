@@ -21,7 +21,8 @@ public partial class Player {
         bool draw = post == thief, won = !draw && (post > thief) == IsPostman;
         Color accent = draw ? Gold : won ? Cyan : Pink;
         float age = Time.time - resultAt, pop = Mathf.SmoothStep(.7f, 1, age * 3);
-        var c = new Vector2(W / 2, H / 2);
+        bool story = g.matchStory != "";
+        var c = new Vector2(W / 2, H / 2 - (story ? 140 : 0)); // the pop-up moves up to make room for the story
 
         if (Painting) {
             CxBegin(W, H);
@@ -53,6 +54,7 @@ public partial class Player {
             else if (g.CanReturnToLobby && ResultButton(new Rect(c.x + 20, c.y + 135, 340, 78), "BACK TO LOBBY", Gold, 62)) g.ReturnToLobby();
         } else Words(new Rect(c.x - 400, c.y + 135, 800, 78), "Waiting for the host...", 32, Color.white);
         if (ResultButton(new Rect(c.x - 170, c.y + 232, 340, 70), "MAIN MENU", Pink, 63)) FindObjectOfType<Boot>().Leave(null);
+        if (story) Card(new Rect(c.x - 470, c.y + 350, 940, H - c.y - 360), "MATCH STORY\n" + g.matchStory.TrimEnd(), Gold, 19);
     }
 
     bool ResultButton(Rect r, string label, Color accent, int seed) {

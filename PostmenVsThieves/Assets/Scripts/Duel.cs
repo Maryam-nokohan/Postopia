@@ -8,7 +8,7 @@ public partial class Player {
     const float ReelTime = 3.8f, ReelTap = .022f;  // seconds to steal; extra reel per E tap
     const int PunchesNeeded = 3;
     const float PunchZone = .11f, PunchSpeed = 1.45f, MissSlip = .08f;
-    const float EscapeSafe = 8, ThiefHeadStart = 7, DizzyImmunity = 6;
+    const float EscapeSafe = 8, ThiefHeadStart = 3, DizzyImmunity = 6;
 
     public NetworkVariable<long> tonguedBy = new(-1), licking = new(-1);
     public NetworkVariable<float> reel = new();
@@ -19,7 +19,7 @@ public partial class Player {
     float punchLock, punchAnim, botNext; bool tongueView; TongueFx tongue; Transform fist;
 
     public bool Safe => Game.I && safeUntilTime.Value > Game.I.Now;
-    bool InTongueFight => tonguedBy.Value >= 0 || licking.Value >= 0;
+    bool InTongueFight => tonguedBy.Value >= 0 || licking.Value >= 0 || InSnatch;
     static Player ById(long id) {
         if (id < 0) return null;
         foreach (var p in FindObjectsOfType<Player>()) if ((long)p.NetworkObjectId == id) return p;
@@ -71,6 +71,7 @@ public partial class Player {
         thief.TakePackage(parcel.Value, false); carrying.Value = false; streak.Value = 0;
         thief.safeUntilTime.Value = g.Now + ThiefHeadStart; thief.fastUntil.Value = g.Now + 3; thief.credits.Value += 15;
         dizzyUntil.Value = g.Now + 2; noStunUntil = g.Now + DizzyImmunity;
+        Game.I.Note(parcel.Value == (int)Parcel.Golden ? 6 : 3, thief, $"{thief.storyName} slurped the {ParcelName(parcel.Value)} from {storyName}", Stat.Steal);
         TellClientRpc("SLURP! It's gone. Chase them and press E to PECK!");
         thief.TellClientRpc($"GOT IT! Run to your Garage. {ThiefHeadStart} s head start.");
     }
@@ -99,6 +100,7 @@ public partial class Player {
     public void ResetTheft() {
         tonguedBy.Value = licking.Value = -1; safeUntilTime.Value = 0; streak.Value = 0;
         noStunUntil = tongueReady = passReady = lungeReady = 0;
+        ResetStork();
         loose.Value = false; lungeStart.Value = stumbleUntil.Value = 0; lungeHit = true;
     }
 

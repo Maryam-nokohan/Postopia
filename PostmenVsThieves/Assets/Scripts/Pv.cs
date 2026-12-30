@@ -86,6 +86,9 @@ public static class Pv {
             for (int i = 0; i < 2; i++) Make(bags[i], root.transform, new Vector3(i * .44f - .22f, .34f, -.14f), .52f).transform.localRotation = Quaternion.Euler(-6, 0, (i * 2 - 1) * -7);
         }
         root.AddComponent<PackageAnim>().Setup(box.transform);
+        if (kind == (int)Parcel.Golden)
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.materials) if (m.HasProperty("_Color")) m.color = new Color(1, .78f, .12f);
         root.transform.SetParent(parent, false);
         root.transform.localPosition = pos; root.transform.localScale = Vector3.one * width;
         return root;

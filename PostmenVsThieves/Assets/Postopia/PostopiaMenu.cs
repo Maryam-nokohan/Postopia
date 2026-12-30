@@ -331,13 +331,14 @@ namespace Postopia
                 case Page.Help:
                     title="HELP"; note="Postmen deliver parcels. Thieves steal them.";
                     string[] help={
-                        "POSTMEN: Post Office, then green beacon. E pecks it back.",
-                        "THIEVES: click to stone, E to tongue grab, run to Garage.",
+                        "STORKS: E peck or snip tongue, R neck snatch.",
+                        "FROGS: click to stone, E tongue, run to Garage.",
                         "WASD move     SPACE jump     G throw     M map",
                         "TAB inventory     hold Q laptop     ESC pause",
                         "MARA VISION: thieves see postmen through walls.",
-                        "COWBOYS: A, D or SPACE as it lights up." };
-                    for(int i=0;i<help.Length;i++) Label(new Rect(478,386+48*i,716,44),help[i],24,i<2?(i==0?Blue:Pink):Ink);
+                        "COWBOYS: A, D or SPACE as it lights up.",
+                        "Right click: wing flap.  Golden Parcel: 6 pts." };
+                    for(int i=0;i<help.Length;i++) Label(new Rect(478,384+44*i,716,44),help[i],24,i<2?(i==0?Blue:Pink):Ink);
                     break;
                 case Page.Credits:
                     title="CREDITS"; note="Made by";

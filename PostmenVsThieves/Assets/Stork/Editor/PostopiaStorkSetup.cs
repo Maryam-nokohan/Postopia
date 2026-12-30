@@ -9,7 +9,7 @@ namespace PostopiaStorkTools
     public static class PostopiaStorkSetup
     {
         const string Folder="Assets/Stork/Models/";
-        static readonly string[] Actions={"Idle","Run","Jump","Peck","Carry_Idle","Carry_Sprint","OneHand_Idle","OneHand_Sprint"};
+        static readonly string[] Actions={"Idle","Run","Jump","Peck","Carry_Idle","Carry_Sprint","OneHand_Idle","OneHand_Sprint","NeckStretch","Tug"};
         [MenuItem("Tools/Postopia/Build Stork Legacy Prefabs")]
         static void Build()
         {
@@ -46,7 +46,7 @@ namespace PostopiaStorkTools
                     legacy.playAutomatically=true;
                     string output="Assets/Stork/"+name+".prefab"; // same path every time, so links to it survive a rebuild
                     if(!PrefabUtility.SaveAsPrefabAsset(obj,output)) throw new Exception("Failed to save "+output);
-                    Debug.Log("Built "+output+" with 8 Legacy clips. Check materials and forward direction in your match scene.");
+                    Debug.Log("Built "+output+" with all Legacy clips. Check materials and forward direction in your match scene.");
                 }
                 finally {UnityEngine.Object.DestroyImmediate(obj);}
             }
@@ -78,7 +78,7 @@ namespace PostopiaStorkTools
                 if(clips.Length!=1) throw new Exception("Expected one take in "+path);
                 var file=Path.GetFileNameWithoutExtension(path);
                 clips[0].name=file.Substring(file.StartsWith("Stork_Arms_")?11:6);
-                clips[0].wrapMode=path.EndsWith("_Peck.fbx")||path.EndsWith("_Jump.fbx")?WrapMode.Once:WrapMode.Loop;
+                clips[0].wrapMode=path.EndsWith("_Peck.fbx")||path.EndsWith("_Jump.fbx")||path.EndsWith("_NeckStretch.fbx")?WrapMode.Once:WrapMode.Loop;
                 imp.clipAnimations=clips;
             }
             imp.SaveAndReimport();

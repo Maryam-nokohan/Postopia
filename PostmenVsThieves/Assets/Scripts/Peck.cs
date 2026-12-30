@@ -4,9 +4,9 @@ using UnityEngine;
 // A hit pops the package into the air and ANYONE can grab it.
 public partial class Player {
     // ---------- tuning ----------
-    const float LungeWindup = .3f, LungeDash = .35f, LungeSpeed = 32, LungeCooldown = 4;
-    const float PeckRadius = 1.7f, PeckHeight = 1.4f;          // jumping over the beak dodges it
-    const float PopFlight = .9f, PopDistance = 5, LooseLife = 10, DropperLock = 1.5f, GrabRadius = 1.9f;
+    const float LungeWindup = .3f, LungeDash = .35f, LungeSpeed = 32, LungeCooldown = 2.5f;
+    const float PeckRadius = 2.4f, PeckHeight = 1.4f;          // jumping over the beak dodges it
+    const float PopFlight = .9f, PopDistance = 5, LooseLife = 10, DropperLock = 3, GrabRadius = 1.9f;
 
     public NetworkVariable<double> lungeStart = new(), looseTime = new(), stumbleUntil = new();
     public NetworkVariable<Vector3> lungeDir = new(), looseFrom = new(), looseTo = new();
@@ -31,6 +31,7 @@ public partial class Player {
     [ServerRpc] void LungeServerRpc(Vector3 aim) => Lunge(aim);
     void Lunge(Vector3 aim) {
         var g = Game.I;
+        if (IsPostman && !carrying.Value && g.running.Value && g.Now < lungeReady && !Lunging) TellClientRpc($"Peck ready in {System.Math.Ceiling(lungeReady - g.Now):0} s");
         if (!IsPostman || carrying.Value || !g.running.Value || Dizzy || Stumbling || InTongueFight || struggle.Value || g.Now < lungeReady) return;
         aim = Vector3.ProjectOnPlane(aim, Vector3.up).normalized;
         if (aim == Vector3.zero) return;
@@ -45,6 +46,7 @@ public partial class Player {
         if (lungeHit) return;
         float age = LungeAge;
         if (age < LungeWindup) return;
+        if (TrySnip(g)) { lungeHit = true; return; }
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p.IsPostman || !p.carrying.Value || p.Safe || p.InTongueFight || p.struggle.Value) continue;
             var to = p.transform.position - transform.position;
@@ -52,11 +54,12 @@ public partial class Player {
             to.y = 0;
             if (to.magnitude > PeckRadius) continue;
             lungeHit = true; p.Drop(g, lungeDir.Value);
+            g.Note(3, this, $"{storyName} pecked the parcel right out of {p.storyName}'s hands", Stat.Save);
             TellClientRpc("PECK! It's loose. GRAB IT!");
             return;
         }
         if (age > LungeWindup + LungeDash + .2f) { // a little extra for slow connections
-            lungeHit = true; stumbleUntil.Value = g.Now + 1;
+            lungeHit = true; stumbleUntil.Value = g.Now + .5f;
         }
     }
     // the thief loses the package: it flies off to one side
@@ -82,7 +85,11 @@ public partial class Player {
     }
     void LooseTick(Game g) {
         float age = (float)(g.Now - looseTime.Value);
-        if (!g.running.Value || age > LooseLife) { loose.Value = false; return; }
+        if (!g.running.Value || age > LooseLife) {
+            loose.Value = false;
+            if (looseParcel.Value == (int)Parcel.Golden) g.PlaceGolden(looseTo.Value + Vector3.up * .5f); // gold never disappears
+            return;
+        }
         if (age < .35f) return;
         var at = LoosePos;
         foreach (var p in FindObjectsOfType<Player>()) {
@@ -92,7 +99,7 @@ public partial class Player {
             loose.Value = false;
             p.TakePackage(looseParcel.Value, air && p.IsPostman); p.Gesture(Act.Catch);
             p.safeUntilTime.Value = g.Now + 3;
-            if (air) { p.credits.Value += 10; p.TellClientRpc(p.IsPostman ? "AIR CATCH! +1 bonus on delivery." : "AIR CATCH! +10 credits."); }
+            if (air) { g.Note(4, p, $"{p.storyName} caught a flying parcel out of mid-air", Stat.None); p.credits.Value += 10; p.TellClientRpc(p.IsPostman ? "AIR CATCH! +1 bonus on delivery." : "AIR CATCH! +10 credits."); }
             else p.TellClientRpc("GOT IT! Go!");
             return;
         }
@@ -116,7 +123,8 @@ public partial class Player {
         if (!looseProp || looseShown != looseParcel.Value) {
             if (looseProp) Destroy(looseProp);
             looseShown = looseParcel.Value;
-            looseProp = Model(looseShown == (int)Parcel.Chips ? "Chips" : "MareDrink", null, LoosePos, 3);
+            looseProp = looseShown == (int)Parcel.Golden ? Pv.Package(null, LoosePos, 1.2f, looseShown)
+                : Model(looseShown == (int)Parcel.Chips ? "Chips" : "MareDrink", null, LoosePos, 3);
         }
         if (!looseBeam) {
             looseBeam = new GameObject("LooseBeam").AddComponent<LineRenderer>();
