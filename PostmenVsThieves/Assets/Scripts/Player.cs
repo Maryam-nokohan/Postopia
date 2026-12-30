@@ -71,7 +71,7 @@ public partial class Player : NetworkBehaviour {
     void Teleport(Vector3 p) { EndWallWalk(Vector3.zero, true); cc.enabled = false; transform.position = p + Vector3.up * 1.2f; cc.enabled = true; vy = 0; }
     [ClientRpc] public void RespawnClientRpc() {
         if (!IsOwner) return;
-        SetPause(false); shoesArmed = false; SetBag(false);
+        SetPause(false); ResetShoes(); SetBag(false);
         stoneReady = boostUntil = laptopReady = 0; pending = null; brandUses = 0; myRuns = myPoints = 0; partyAt = -10;
         Teleport(Spawn);
     }
@@ -81,6 +81,7 @@ public partial class Player : NetworkBehaviour {
         ShowBackpack();
         Stars();
         GadgetVisuals();
+        ShoesVisual();
         var g = Game.I;
         if (!g || !IsSpawned) return;
         if (IsServer) ServerTick(g);

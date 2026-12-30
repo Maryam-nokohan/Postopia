@@ -23,7 +23,7 @@ public partial class Player {
         if (InTongueFight) { BotTongue(g); botLastPos = transform.position; return; }
         if (GameMode.Tutorial) { BotMove(Vector3.zero, false); return; } // practice partner: only fights back
         bool playing = g.running.Value && g.endTime.Value - g.Now <= g.matchSeconds; // waits out the intro
-        if (!playing) { route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
+        if (!playing) { BotShopReset(); route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
 
         var goal = BotGoal(out var opponent);
         if (opponent) BotAttack(g, opponent);
@@ -38,7 +38,7 @@ public partial class Player {
         bool incoming = Incoming();
         if (incoming && !botSawLunge && cc.isGrounded && Random.value < .35f) vy = jump; // sometimes dodges
         botSawLunge = incoming;
-        BotWalk(goal);
+        if (!BotGadgetUpdate(g, opponent, goal)) BotWalk(goal);
     }
 
     // where to go, and which opponent (if any) to act against
@@ -46,7 +46,7 @@ public partial class Player {
         opponent = null;
         float best = float.MaxValue;
         foreach (var p in FindObjectsOfType<Player>()) {
-            if (p.IsPostman == IsPostman || !p.carrying.Value || !Near(p)) continue;
+            if (p.IsPostman == IsPostman || !p.carrying.Value || !(Vision || Near(p))) continue;
             float d = Vector3.Distance(p.transform.position, transform.position);
             if (d < best) { best = d; opponent = p; }
         }
