@@ -130,7 +130,7 @@ public partial class Game {
         PostArt.Sticker(new Vector2(60, 34), -28);
         if (GameMode.Single) PostArt.Text(new Rect(30, 30, 420, 190), "SOLO RUN", 48, PostArt.Ink);
         else if (IsServer) {
-            PostArt.Text(new Rect(30, 48, 420, 30), GameMode.JoinCode != null ? "SEND FRIENDS THIS CODE" : "LAN ONLY: SEND THIS ADDRESS", 24, PostArt.Ink);
+            PostArt.Text(new Rect(30, 48, 420, 30), "SEND FRIENDS THIS CODE", 24, PostArt.Ink);
             PostArt.Text(new Rect(30, 86, 420, 46), hostAddress.Value.ToString(), 42, PostArt.Blue);
             if (PostArt.Button(new Rect(120, 146, 240, 52), Time.unscaledTime < copiedUntil ? "COPIED!" : "COPY", 28)) {
                 GUIUtility.systemCopyBuffer = hostAddress.Value.ToString(); copiedUntil = Time.unscaledTime + 1.5f;
