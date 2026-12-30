@@ -57,7 +57,8 @@ public class Boot : MonoBehaviour {
                 await SignIn();
                 var allocation = await RelayService.Instance.CreateAllocationAsync(7); // 7 friends + host
                 GameMode.JoinCode = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
-                utp.SetRelayServerData(allocation.ToRelayServerData("dtls"));
+                utp.UseWebSockets = true; // TCP 443, for networks that block UDP
+                utp.SetRelayServerData(allocation.ToRelayServerData("wss"));
             } catch (System.Exception e) {
                 Debug.LogWarning("Online hosting failed, hosting on LAN only: " + e);
                 GameMode.JoinCode = null;
@@ -72,7 +73,8 @@ public class Boot : MonoBehaviour {
             try {
                 await SignIn();
                 var join = await RelayService.Instance.JoinAllocationAsync(GameMode.HostIp.Trim().ToUpperInvariant());
-                utp.SetRelayServerData(join.ToRelayServerData("dtls"));
+                utp.UseWebSockets = true; // TCP 443, for networks that block UDP
+                utp.SetRelayServerData(join.ToRelayServerData("wss"));
             } catch (System.Exception e) {
                 Debug.LogWarning("Join failed: " + e);
                 if (this) Leave("Could not join. Check the code and your internet.");
