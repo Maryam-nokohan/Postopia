@@ -64,6 +64,11 @@ public partial class Player {
             }
             if (shown[i]) shown[i].SetActive(on);
         }
+        // what others see in a struggle: your box between his gloves, your hands on your side of it
+        var foe = !IsLocal && struggle.Value && cowboys != null ? cowboys[thiefIndex.Value] : null;
+        var fight = foe ? foe.GetComponent<ThiefAnim>() : null;
+        if (Hands) Hands.tug = fight;
+        foreach (var s in shown) if (s && s.TryGetComponent(out HeldBox held3)) held3.tug = fight;
         // the can or bag another stork is holding
         int small = !IsLocal && ShowsItem && Held != Item.None && Visual.Ready && Visual.Stork ? item.Value : 0;
         if (small != bodyItemShown) {

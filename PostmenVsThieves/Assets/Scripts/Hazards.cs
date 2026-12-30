@@ -42,7 +42,7 @@ public partial class Player {
                 }
                 Cow(i).Value = at;
             }
-            TellClientRpc("AMBUSH! Cowboys want your drink. Run!");
+            TellClientRpc("AMBUSH! Thieves want your drink. Run!");
         }
         // vending machines are safe spots: cowboys can't take the drink there, or for 3 s after you leave
         foreach (var shop in FindObjectsOfType<VendingMachine>())
@@ -85,9 +85,25 @@ public partial class Player {
             if (!posse.Value) continue;
             var look = transform.position - c.position; look.y = 0;
             bool stunned = (cowStunned.Value & (1 << i)) != 0;
+            var was = c.position;
             c.position = Vector3.Lerp(c.position, Cow(i).Value, 12 * Time.deltaTime);
             if (struggle.Value && i == thiefIndex.Value && look != Vector3.zero) { // leans back and yanks
-                c.rotation = Quaternion.LookRotation(look) * Quaternion.Euler(-10 + Mathf.Sin(Time.time * 14) * 7, 0, Mathf.Sin(Time.time * 9) * 5);
+                var anim = c.GetComponent<ThiefAnim>();
+                if (anim && anim.CanStruggle) {
+                    // placed from where you are on this screen, so he keeps up when you strafe or jump
+                    var away = Cow(i).Value - transform.position; away.y = 0;
+                    if (away.sqrMagnitude < .01f) away = -look;
+                    float reach = IsLocal ? CowboyReach : 1.1f; // onlookers see him closer, so both pairs of hands meet the box
+                    var spot = transform.position + away.normalized * reach;
+                    float height = Mathf.Max(0, transform.position.y - 1 - Ground(transform.position).y - .12f);
+                    var next = Vector3.Lerp(was, spot, 1 - Mathf.Exp(-25 * Time.deltaTime));
+                    next.y = Ground(spot).y + height;
+                    c.position = next;
+                    var face = transform.position - next; face.y = 0;
+                    if (face != Vector3.zero) c.rotation = Quaternion.LookRotation(face);
+                    anim.Struggle(height);
+                }
+                else c.rotation = Quaternion.LookRotation(look) * Quaternion.Euler(-10 + Mathf.Sin(Time.time * 14) * 7, 0, Mathf.Sin(Time.time * 9) * 5);
                 continue;
             }
             if (look != Vector3.zero) c.rotation = stunned ? Quaternion.Euler(0, Time.time * 400, 0) : Quaternion.LookRotation(look) * Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 10 + i) * 6);

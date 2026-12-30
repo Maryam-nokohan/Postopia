@@ -76,7 +76,7 @@ public partial class Player {
         foreach (var h in GameObject.FindGameObjectsWithTag("Respawn")) Add(h.transform.position, Color.red, "Hunter", 11);
         if (g && g.portalWarn.Value) Add(g.portalPos.Value, new Color(1, .7f, 0), "Portal opening!", 18);
         if (g && g.portalOn.Value) Add(g.portalPos.Value, Color.magenta, "PORTAL", 18);
-        if (posse.Value) for (int i = 0; i < 3; i++) Add(Cow(i).Value, new Color(.6f, .35f, .15f), "Cowboy", 13);
+        if (posse.Value) for (int i = 0; i < 3; i++) Add(Cow(i).Value, new Color(.6f, .35f, .15f), "Thief", 13);
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p == this) Add(p.transform.position, Color.white, "YOU", 18);
             else if (p.IsPostman == IsPostman) Add(p.transform.position, Color.cyan, "Teammate", 14);
