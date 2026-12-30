@@ -7,6 +7,7 @@ public class HandAnim : MonoBehaviour {
     Act shot; float shotAt; Act loop; float loopUntil, loopWeight;
     [System.NonSerialized] public bool clipHold; // the stork has its own clips for picking up and carrying
     public Transform RightHand => rEnd;
+    [System.NonSerialized] public ThiefAnim tug; // struggling: hold the box he is pulling on
     public Transform LeftHand => lEnd;
 
     public void Setup(Transform view, bool local) {
@@ -45,6 +46,13 @@ public class HandAnim : MonoBehaviour {
     }
     void LateUpdate() {
         if (!rUp || !rLow || !rEnd || !lUp || !lLow || !lEnd || !frame) return;
+        if (tug && tug.Fighting) {
+            var him = tug.transform; var near = tug.Grip + him.forward * .08f;
+            Solve(rUp, rLow, rEnd, near - him.right * .19f, rUp.position + frame.rotation * V(.4f, -.5f, -.1f), 1);
+            Solve(lUp, lLow, lEnd, near + him.right * .19f, lUp.position + frame.rotation * V(-.4f, -.5f, -.1f), 1);
+            Grip(rEnd, 1); Grip(lEnd, 1);
+            return;
+        }
         if (mover && mover.busy) { shot = Act.None; loopWeight = driveWeight = 0; return; } // a gadget clip has the hands
         bool looping = Time.time < loopUntil;
         loopWeight = Mathf.MoveTowards(loopWeight, looping ? 1 : 0, Time.deltaTime * 6);
@@ -96,7 +104,7 @@ public class HandAnim : MonoBehaviour {
         var across = Vector3.ProjectOnPlane(ring.position - index.position, frame.forward);
         hand.rotation = Quaternion.AngleAxis(Vector3.SignedAngle(across, -frame.up, frame.forward) * w, frame.forward) * hand.rotation;
     }
-    static void Solve(Transform up, Transform low, Transform end, Vector3 target, Vector3 pole, float w) {
+    public static void Solve(Transform up, Transform low, Transform end, Vector3 target, Vector3 pole, float w) {
         target = Vector3.Lerp(end.position, target, w);
         float a = (low.position - up.position).magnitude, b = (end.position - low.position).magnitude;
         var to = target - up.position;

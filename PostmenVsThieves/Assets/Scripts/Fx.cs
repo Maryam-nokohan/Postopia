@@ -69,6 +69,9 @@ public static class Fx {
     }
     public static Transform Cowboy() {
         var t = new GameObject("Cowboy").transform;
+        var thief = Resources.Load<GameObject>("Thief/Thief");
+        if (thief) ThiefAnim.Build(t, thief);
+        else { // old block cowboy, only if the model is missing
         Color coat = new(.45f, .25f, .1f), hat = new(.25f, .13f, .05f), skin = new(.95f, .72f, .5f);
         Block(PrimitiveType.Capsule, t, new Vector3(0, .8f, 0), new Vector3(.7f, .6f, .5f), coat, null);
         Block(PrimitiveType.Sphere, t, new Vector3(0, 1.6f, 0), Vector3.one * .45f, skin, null);
@@ -76,6 +79,7 @@ public static class Fx {
         Block(PrimitiveType.Cylinder, t, new Vector3(0, 1.98f, 0), new Vector3(.4f, .14f, .4f), hat, null);
         Block(PrimitiveType.Cube, t, new Vector3(0, 1.45f, .22f), new Vector3(.34f, .14f, .06f), Color.red, null);
         foreach (int s in new[] { -1, 1 }) Block(PrimitiveType.Cube, t, new Vector3(s * .42f, 1, .3f), new Vector3(.12f, .12f, .65f), coat, null);
+        }
         t.gameObject.layer = 2; // solid to players, ignored by the game's raycasts
         var body = t.gameObject.AddComponent<CapsuleCollider>(); body.center = Vector3.up; body.radius = .35f; body.height = 2;
         t.gameObject.SetActive(false);

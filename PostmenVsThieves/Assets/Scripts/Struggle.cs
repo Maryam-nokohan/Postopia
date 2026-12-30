@@ -22,7 +22,7 @@ public partial class Player {
     double nextCueAt; int cueNumber;                     // server
     bool struggling, cueSeen, lastGood, resultWon;       // owner
     int answered = -1; float shownGrip, flashUntil, resultUntil;
-    GameObject tug;
+    GameObject tug; Vector3 tugCenter;
     Vector3 yank; float yankReady;       // owner: the dodge you make while pulling
     const float YankSpeed = 9, StruggleWalk = .5f, CowboyReach = 1.4f;
 
@@ -80,8 +80,9 @@ public partial class Player {
         Destroy(c.GetComponent<Collider>());
         var look = victim - pos; look.y = 0;
         c.position = pos; if (look != Vector3.zero) c.rotation = Quaternion.LookRotation(look);
+        var anim = c.GetComponent<ThiefAnim>(); if (anim) anim.alreadyInLove = true;
         c.gameObject.SetActive(true);
-        if (hasDrink) Model("MareDrink", c, new Vector3(0, 1.25f, .65f), 2);
+        if (hasDrink) Pv.Package(c, new Vector3(0, 1.05f, .65f), .6f, (int)parcel.Value); // your box, in his arms
         if (thief) {
             // hop back, showing off the drink (or empty handed)
             var back = pos - c.forward * 1.6f;
@@ -91,23 +92,19 @@ public partial class Player {
                 yield return null;
             }
             c.position = back;
+            if (hasDrink) yield return new WaitForSeconds(.5f); // let you see who has it
         }
-        var bomb = Fx.Block(PrimitiveType.Sphere, null, c.position, Vector3.one * .28f, new Color(.12f, .1f, .16f), null);
-        Vector3 from = c.position + Vector3.up * 1.2f + c.forward * .4f, to = c.position + Vector3.up * .15f;
-        for (float t = 0; t < .35f; t += Time.deltaTime) {
-            bomb.transform.position = Vector3.Lerp(from, to, t * t / (.35f * .35f));
-            yield return null;
-        }
-        Destroy(bomb);
-        var smoke = Fx.Particles(c.position + Vector3.up, new Color(.62f, .58f, .72f, .9f), 1.8f, .8f, 1.8f, .6f);
-        smoke.Emit(80); Destroy(smoke.gameObject, 2.5f);
-        Fx.Ring(c.position + Vector3.up * .2f, Color.white, 2.5f, .4f);
-        yield return new WaitForSeconds(.12f);
+        yield return ColorBomb.Drop(c);
+        yield return new WaitForSeconds(.08f);
         Destroy(c.gameObject);
     }
 
     // ---------- owner ----------
-    [ClientRpc] void PullClientRpc(bool good) { if (IsLocal) { lastGood = good; flashUntil = Time.time + .45f; } }
+    [ClientRpc] void PullClientRpc(bool good) {
+        var thief = cowboys != null ? cowboys[thiefIndex.Value] : null;
+        if (thief && thief.TryGetComponent(out ThiefAnim anim)) anim.Pull(good);
+        if (IsLocal) { lastGood = good; flashUntil = Time.time + .45f; }
+    }
 
     void StruggleUpdate() {
         if (!struggling) BeginStruggleView();
@@ -131,12 +128,15 @@ public partial class Player {
         var to = Cow(thiefIndex.Value).Value - transform.position; to.y = 0;
         float ease = 1 - Mathf.Exp(-10 * Time.deltaTime);
         if (to != Vector3.zero) transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(to), ease);
-        pitch = Mathf.Lerp(pitch, 10, ease);
+        pitch = Mathf.Lerp(pitch, 18, ease); // look at his gloves, above the tug-of-war panel
         cam.transform.localEulerAngles = new Vector3(pitch, 0, 0);
 
         shownGrip = Mathf.Lerp(shownGrip, grip.Value, ease);
         float shake = Time.time < flashUntil ? .035f : .012f;
-        tug.transform.localPosition = new Vector3(Mathf.Sin(Time.time * 31) * shake, -.03f + Mathf.Sin(Time.time * 23) * shake, Mathf.Lerp(.95f, .6f, shownGrip));
+        var thief = cowboys != null ? cowboys[thiefIndex.Value] : null;
+        var thiefAnim = thief ? thief.GetComponent<ThiefAnim>() : null;
+        if (thiefAnim && thiefAnim.CanStruggle) thiefAnim.Hold(tug.transform, tugCenter);
+        else tug.transform.localPosition = new Vector3(Mathf.Sin(Time.time * 31) * shake, -.1f + Mathf.Sin(Time.time * 23) * shake, Mathf.Lerp(.95f, .6f, shownGrip));
 
         int now = cue.Value;
         if (now < 0) return;
@@ -152,15 +152,18 @@ public partial class Player {
         struggling = true; cueSeen = false; answered = -1; shownGrip = .5f; flashUntil = resultUntil = 0;
         yank = Vector3.zero;
         if (mapOpen) SetMap(false);
-        // the drink, with the cowboy's hands pulling on the far side
-        tug = new GameObject("TugOfWar"); tug.transform.SetParent(cam.transform, false);
+        // the drink; the thief's own gloves hold the far side (see ThiefAnim)
+        tug = new GameObject("TugOfWar");
         Model(parcel.Value == (int)Parcel.Chips ? "Chips" : "MareDrink", tug.transform, Vector3.zero, 1);
-        Color skin = new(.95f, .72f, .5f), coat = new(.45f, .25f, .1f);
-        foreach (int s in new[] { -1, 1 }) {
-            Fx.Block(PrimitiveType.Sphere, tug.transform, new Vector3(s * .075f, .1f, .03f), Vector3.one * .075f, skin, null);
-            var arm = Fx.Block(PrimitiveType.Cube, tug.transform, new Vector3(s * .13f, .1f, .16f), new Vector3(.065f, .065f, .26f), coat, null);
-            arm.transform.localRotation = Quaternion.Euler(0, s * 25, 0);
+        var b = new Bounds(); bool any = false;
+        foreach (var r in tug.GetComponentsInChildren<Renderer>()) {
+            if (!r.enabled) continue;
+            if (any) b.Encapsulate(r.bounds); else { b = r.bounds; any = true; }
         }
+        tugCenter = b.center; // measured while the box is at the origin, unrotated
+        if (any) tug.transform.localScale = Vector3.one * Mathf.Min(.2f / Mathf.Max(.01f, b.size.x), .32f / Mathf.Max(.01f, b.size.y));
+        tug.transform.SetParent(cam.transform, false);
+        tug.transform.localPosition = new Vector3(0, -.1f, .8f);
     }
     void EndStruggleView() {
         if (!struggling) return;
@@ -196,12 +199,12 @@ public partial class Player {
         if (flash) { var edge = lastGood ? mine : foe; edge.a = (flashUntil - Time.time) * 1.6f; Box(new Rect(0, 0, W, H), edge, 0, 14); }
 
         Words(new Rect(mid - 450, 84, 900, 70), "PACKAGE STRUGGLE", 56, gold);
-        Words(new Rect(mid - 450, 150, 900, 36), $"A cowboy grabbed your {ParcelName(parcel.Value)}. Dodge to yank it back!", 24, Color.white);
+        Words(new Rect(mid - 450, 150, 900, 36), $"A thief grabbed your {ParcelName(parcel.Value)}. Dodge to yank it back!", 24, Color.white);
 
         // tug-of-war bar
         var bar = new Rect(mid - 400, H - 370, 800, 34);
         Box(new Rect(bar.x - 24, bar.y - 66, bar.width + 48, 348), panel, 24);
-        Words(new Rect(bar.x, bar.y - 54, 220, 40), "COWBOY", 26, foe);
+        Words(new Rect(bar.x, bar.y - 54, 220, 40), "THIEF", 26, foe);
         Words(new Rect(bar.xMax - 220, bar.y - 54, 220, 40), "YOU", 26, mine);
         string shout = flash ? (lastGood ? "NICE PULL!" : "IT'S SLIPPING!") : shownGrip > .75f ? "ALMOST YOURS!" : shownGrip < .25f ? "HOLD ON!" : "";
         Words(new Rect(mid - 180, bar.y - 54, 360, 40), shout, 28, flash ? (lastGood ? mine : foe) : gold);
@@ -252,7 +255,7 @@ public partial class Player {
         var r = new Rect(mid - 360, 250, 720, 140);
         Box(r, new Color(.06f, .04f, .11f, .92f), 24); Box(r, c, 24, 4);
         Words(new Rect(r.x, r.y + 12, r.width, 70), resultWon ? "YOU KEPT IT!" : "PACKAGE STOLEN!", 52, c);
-        Words(new Rect(r.x, r.y + 86, r.width, 40), resultWon ? "The cowboy vanished in a puff of smoke. Keep moving!"
+        Words(new Rect(r.x, r.y + 86, r.width, 40), resultWon ? "The thief vanished in a burst of colour. Keep moving!"
             : IsPostman ? "He got away in the smoke. Go back to the Post Office." : "He got away in the smoke. Go grab another one.", 23, Color.white);
     }
 }
