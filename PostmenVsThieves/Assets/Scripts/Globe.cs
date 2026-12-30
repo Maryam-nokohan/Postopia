@@ -2,7 +2,7 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-// The town is a small loop: leave one side and you come back on the other. Downtown keeps its full size.
+// The town is a small loop: leave one side and you come back on the other. Downtown keeps its full size and is walled off (Zones.cs).
 // Nothing saved is changed: the outer ring is switched off when the game starts.
 public class Globe : MonoBehaviour {
     public const float MinX = -240, MaxX = 240, MinZ = -440, MaxZ = 240, W = MaxX - MinX, H = MaxZ - MinZ;
@@ -22,6 +22,7 @@ public class Globe : MonoBehaviour {
     static bool Outside(Vector3 c) => c.y > -5 && (c.x < MinX - .5f || c.x >= MaxX || c.z < MinZ - .5f || c.z >= MaxZ);
 
     void Cut(Transform city) {
+        Zones.Build(city);
         foreach (Transform t in city) {
             if (t.name == "Train") continue;
             if (t.name == "Edge") t.gameObject.SetActive(false); // the old walls round the map
@@ -181,12 +182,11 @@ public class Globe : MonoBehaviour {
         Debug.Log($"Globe: textured {ghosts.Count} copied pieces");
     }
 
-    // ---------- distances on a loop (surface only; the underground does not wrap) ----------
+    // ---------- distances on a loop (surface only; The Sink does not wrap) ----------
     public static Vector3 Delta(Vector3 from, Vector3 to) {
         var d = to - from;
         if (!On || from.y < -5 || to.y < -5) return d;
-        d.x = Mathf.Repeat(d.x + W / 2, W) - W / 2;
-        d.z = Mathf.Repeat(d.z + H / 2, H) - H / 2;
+        d.x = Mathf.Repeat(d.x + W / 2, W) - W / 2; // only east-west: walls close the north and south (Zones)
         return d;
     }
     public static Vector3 Near(Vector3 from, Vector3 to) => from + Delta(from, to);

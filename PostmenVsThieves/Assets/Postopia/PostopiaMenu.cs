@@ -335,7 +335,7 @@ namespace Postopia
                         "THIEVES: click to stone, E to tongue grab, run to Garage.",
                         "WASD move     SPACE jump     G throw     M map",
                         "TAB inventory     hold Q laptop     ESC pause",
-                        "Hold F: check a bottle for fakes.",
+                        "MARA VISION: thieves see postmen through walls.",
                         "COWBOYS: A, D or SPACE as it lights up." };
                     for(int i=0;i<help.Length;i++) Label(new Rect(478,386+48*i,716,44),help[i],24,i<2?(i==0?Blue:Pink):Ink);
                     break;

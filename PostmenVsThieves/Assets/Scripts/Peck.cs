@@ -101,7 +101,7 @@ public partial class Player {
     bool FindLoose(out Vector3 pos) {
         pos = default; float best = float.MaxValue;
         foreach (var p in FindObjectsOfType<Player>()) {
-            if (!p.loose.Value) continue;
+            if (!p.loose.Value || !Zones.Same(transform.position, p.looseTo.Value)) continue;
             float d = Vector3.Distance(transform.position, p.looseTo.Value);
             if (d < best) { best = d; pos = p.looseTo.Value; }
         }

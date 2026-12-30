@@ -43,6 +43,6 @@ public partial class Player {
     void VisionHud(float mid, float W, float H) {
         Box(new Rect(0, 0, W, H), new Color(PostmanGlow.r, PostmanGlow.g, PostmanGlow.b, .5f), 0, 10);
         Card(new Rect(mid - 180, 292, 360, 44), $"MARA VISION  {visionUntil.Value - Game.I.Now:0} s", PostmanGlow, 20);
-        foreach (var p in FindObjectsOfType<Player>()) if (p.IsPostman) Marker(p, W, H);
+        foreach (var p in FindObjectsOfType<Player>()) if (p.IsPostman && Near(p)) Marker(p, W, H);
     }
 }

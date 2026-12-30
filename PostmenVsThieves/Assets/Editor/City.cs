@@ -129,7 +129,7 @@ public static class City {
                 if (tris[id] == 36 && mesh.vertexCount == 24) g.AddComponent<BoxCollider>();
                 else g.AddComponent<MeshCollider>().sharedMesh = mesh;
             }
-            if (flags == 4) StairRamp(mr.bounds);
+            if (flags == 4) StairRamp(mr.bounds); // Zones.cs removes the stairs and the old cave when the game starts
             if (flags == 5) {
                 var zone = g.AddComponent<BoxCollider>(); zone.isTrigger = true;
                 zone.center = mesh.bounds.center; zone.size = mesh.bounds.size + new Vector3(1.2f, .5f, 1.2f);

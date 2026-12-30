@@ -26,7 +26,7 @@ public partial class Player {
         if (pull < 1) return true;
         pull = -1; cc.enabled = true;
         pitch = 0; cam.transform.localEulerAngles = Vector3.zero;
-        Go("UndergroundSpawn", "SURPRISE PORTAL! Find the glowing exit.");
+        GoAway();
         return true;
     }
 

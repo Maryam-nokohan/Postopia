@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
-// Full map (M, or click the minimap) with City / Underground tabs, flags and a walking route to the flag.
+// Full map (M, or click the minimap) with City / The Sink tabs, flags and a walking route to the flag.
 public partial class Player {
     bool mapOpen, mapUnder;
     Vector2 mapCentre, pressAt; float mapZoom, routeTimer; bool pressed, dragged;
@@ -8,7 +8,7 @@ public partial class Player {
     GameObject beacon; LineRenderer routeLine; readonly List<Vector3> route = new(); Vector3 routeGoal;
     GUIStyle label;
 
-    const float Deep = -32, CaveView = -15.5f, Cell = 3;
+    const float Deep = TheSink.Y, Cell = 3;
     static bool Below(Vector3 p) => p.y < -5;
 
     // ---------- camera ----------
@@ -16,15 +16,7 @@ public partial class Player {
         map = new GameObject("MapCamera").AddComponent<Camera>();
         map.orthographic = true; map.depth = 5; map.enabled = false; map.clearFlags = CameraClearFlags.SolidColor;
         map.transform.rotation = Quaternion.Euler(90, 0, 0);
-        Camera.onPreRender += LightCave; Camera.onPostRender += UnlightCave;
     }
-    Color ambient; bool lit;
-    void LightCave(Camera c) { // the cave is too dark to read from above, so brighten it for the map only
-        if (c != map || map.farClipPlane > 30) return;
-        ambient = RenderSettings.ambientLight; RenderSettings.ambientLight = new Color(.95f, .9f, 1); lit = true;
-    }
-    void UnlightCave(Camera c) { if (c == map && lit) { RenderSettings.ambientLight = ambient; lit = false; } }
-
     void UpdateMap() {
         if (glitch) glitch.warp = Mathf.MoveTowards(glitch.warp, 0, Time.deltaTime * 1.4f);
         if (Input.GetKeyDown(KeyCode.M)) SetMap(!mapOpen);
@@ -39,10 +31,10 @@ public partial class Player {
         map.rect = mapOpen ? new Rect(0, 0, 1, 1) : new Rect(1 - size / Screen.width - .01f, 1 - size / Screen.height - .015f, size / Screen.width, size / Screen.height);
         map.orthographicSize = mapOpen ? mapZoom : 40;
         var at = mapOpen ? new Vector3(mapCentre.x, 0, mapCentre.y) : transform.position;
-        at.y = under ? CaveView : mapOpen ? 300 : transform.position.y + 60;
+        at.y = under ? Deep + 9 : /* below the rafters */ mapOpen ? 300 : transform.position.y + 60;
         map.transform.position = at;
-        map.farClipPlane = under ? 25 : 700;
-        map.backgroundColor = under ? new Color(.03f, .02f, .02f) : new Color(.05f, .03f, .1f);
+        map.farClipPlane = under ? 60 : 700;
+        map.backgroundColor = under ? new Color(.12f, .31f, .235f) : new Color(.05f, .03f, .1f);
         UpdateRoute();
     }
     void SetMap(bool open) {
@@ -55,8 +47,8 @@ public partial class Player {
     void ShowLevel(bool under) {
         mapUnder = under;
         float aspect = (float)Screen.width / Screen.height;
-        mapCentre = under ? Vector2.zero : new Vector2(0, -125);
-        mapZoom = under ? Mathf.Max(110, 145 / aspect) : Mathf.Max(385, 250 / aspect);
+        mapCentre = under ? new Vector2(TheSink.Middle.x, TheSink.Middle.z) : new Vector2(0, -125);
+        mapZoom = under ? 36 : Mathf.Max(385, 250 / aspect);
     }
     bool OverMinimap => map && map.enabled && map.pixelRect.Contains(Input.mousePosition);
 
@@ -69,18 +61,18 @@ public partial class Player {
         var g = Game.I;
         Mark("PostOffice", new Color(.25f, .65f, 1), "Post Office", 20);
         Mark("Garage", new Color(1, .3f, .35f), "Thief Garage", 20);
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 4; i++) {
             bool target = g && g.target.Value == i;
             Mark("Delivery_" + i, target ? Color.green : new Color(.25f, .5f, .3f), target ? "DELIVER HERE" : "Drop " + (i + 1), target ? 22 : 12);
         }
         Mark("PostSpawn", Color.gray, "Postman start", 10);
         Mark("ThiefSpawn", Color.gray, "Thief start", 10);
-        Mark("UndergroundExit", new Color(.7f, .3f, 1), "Underground exit", 20);
+        Mark("UndergroundExit", new Color(.7f, .3f, 1), "Way back up", 20);
+        Mark("DowntownExit", new Color(.7f, .3f, 1), "Downtown exit", 20);
         foreach (var v in FindObjectsOfType<VendingMachine>()) if (MyMachine(v.GetComponent<ClawStation>())) Add(v.transform.position, new Color(1, .75f, .2f), v.name.Replace("Vending ", ""), 12);
         foreach (var t in FindObjectsOfType<Trap>())
             if (t.kind == TrapKind.Boost) Add(t.transform.position, Color.cyan, "Boost", 9);
             else if (t.kind == TrapKind.JumpPad) Add(t.transform.position, new Color(1, .55f, 0), "Jump", 9);
-        foreach (var s in Stairs()) { Add(s, Color.white, "Stairs down", 12); Add(new Vector3(s.x - 37, Deep, s.z), Color.white, "Stairs up", 12); }
         foreach (var h in GameObject.FindGameObjectsWithTag("Respawn")) Add(h.transform.position, Color.red, "Hunter", 11);
         if (g && g.portalWarn.Value) Add(g.portalPos.Value, new Color(1, .7f, 0), "Portal opening!", 18);
         if (g && g.portalOn.Value) Add(g.portalPos.Value, Color.magenta, "PORTAL", 18);
@@ -92,15 +84,6 @@ public partial class Player {
         }
         return list;
     }
-    static List<Vector3> Stairs() { // top of each drain stairway
-        var list = new List<Vector3>();
-        var city = GameObject.Find("City");
-        if (city)
-            foreach (Transform t in city.transform)
-                if (t.name == "StairRamp" && t.TryGetComponent<BoxCollider>(out var box)) list.Add(t.position + t.right * box.size.x / 2);
-        return list;
-    }
-
     // ---------- full map screen ----------
     void DrawFullMap() {
         float s = Screen.height / 1080f, W = Screen.width / s;
@@ -110,7 +93,7 @@ public partial class Player {
         GUI.backgroundColor = mapUnder ? Color.gray : Color.green;
         if (GUI.Button(new Rect(20, 14, 180, 48), "CITY", button)) ShowLevel(false);
         GUI.backgroundColor = mapUnder ? Color.green : Color.gray;
-        if (GUI.Button(new Rect(212, 14, 230, 48), "UNDERGROUND", button)) ShowLevel(true);
+        if (GUI.Button(new Rect(212, 14, 230, 48), "THE SINK", button)) ShowLevel(true);
         GUI.backgroundColor = Color.white;
         if (GUI.Button(new Rect(W - 380, 14, 180, 48), "CLEAR FLAG", button)) ClearFlag();
         if (GUI.Button(new Rect(W - 190, 14, 170, 48), "CLOSE (M)", button)) { SetMap(false); return; }
@@ -181,13 +164,9 @@ public partial class Player {
         if (!flag.HasValue) return;
         var me = transform.position; bool under = Below(me);
         var goal = flag.Value; routeHint = "";
-        if (under != Below(goal)) { // first get to the other level
-            if (under) { var exit = GameObject.Find("UndergroundExit"); if (exit) goal = exit.transform.position; routeHint = "Go to the exit first"; }
-            else {
-                float best = float.MaxValue;
-                foreach (var top in Stairs()) if ((top - me).magnitude < best) { best = (top - me).magnitude; goal = top + Vector3.right * 2; }
-                routeHint = best < float.MaxValue ? "Go down the stairs first" : "Find a portal to get down";
-            }
+        if (!Zones.Same(me, goal)) { // first get to the other place
+            if (Zones.Exit(me) is string exit) { goal = Game.Mark(exit); routeHint = "Go to the exit first"; }
+            else { routeHint = "Only a portal leads there"; route.Clear(); if (routeLine) routeLine.positionCount = 0; return; }
         }
         var gap = flag.Value - me; gap.y = 0;
         if (under == Below(flag.Value) && gap.magnitude < 4) { Say($"You reached your flag: {flagName}"); Sound.Play("flag_reached"); ClearFlag(); return; }
@@ -196,14 +175,14 @@ public partial class Player {
         routeTimer -= Time.deltaTime;
         if (routeTimer <= 0) {
             routeTimer = 1;
-            if (route.Count == 0 || Flat(route[0] - me) > 8 || Flat(goal - routeGoal) > 1 || Below(route[0]) != under) { routeGoal = goal; FindRoute(me, goal, under); }
+            if (route.Count == 0 || Flat(route[0] - me) > 8 || Flat(goal - routeGoal) > 1 || Below(route[0]) != under) { routeGoal = goal; if (under) { route.Clear(); route.Add(goal); } else FindRoute(me, goal, under); } // the roofs are small: just point the way
         }
         if (!routeLine) {
             routeLine = new GameObject("RouteLine").AddComponent<LineRenderer>();
             routeLine.material = new Material(Shader.Find("Sprites/Default"));
             routeLine.startColor = routeLine.endColor = new Color(1, .9f, .1f, .8f); routeLine.widthMultiplier = .35f;
         }
-        float floor = under ? Deep : 0;
+        float floor = under ? Deep + 5 : 0; // over the roofs
         routeLine.positionCount = route.Count;
         for (int i = 0; i < route.Count; i++) routeLine.SetPosition(i, new Vector3(route[i].x, floor + .35f, route[i].z));
     }
@@ -255,7 +234,6 @@ public partial class Player {
     }
 
     void CloseMapAll() {
-        Camera.onPreRender -= LightCave; Camera.onPostRender -= UnlightCave;
         if (beacon) Destroy(beacon);
         if (routeLine) Destroy(routeLine.gameObject);
     }

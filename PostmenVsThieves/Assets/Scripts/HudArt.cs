@@ -166,10 +166,10 @@ public partial class Player {
     // ---------- the marker on your goal; it exists only on your own screen ----------
     void GoalArt() {
         if (!marker) { marker = new GameObject("GoalMarker").AddComponent<GoalMarker>(); marker.owner = this; }
-        string name = transform.position.y < -5 ? "UndergroundExit" : GoalMark;
+        string name = Zones.Exit(transform.position) ?? GoalMark;
         bool show = name != null && Game.I.running.Value && !intro && !Jammed;
         Color color = name == "Garage" ? new Color(1, .25f, .45f) : name == "PostOffice" ? new Color(.25f, .65f, 1)
-            : name == "UndergroundExit" ? new Color(.75f, .4f, 1) : new Color(.2f, 1, .65f);
+            : name == Zones.Exit(transform.position) ? new Color(.75f, .4f, 1) : new Color(.2f, 1, .65f);
         var at = show ? Globe.Near(transform.position, Game.Mark(name)) : Vector3.zero;
         marker.Set(show, at, color);
     }

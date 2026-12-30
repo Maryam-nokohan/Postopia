@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using UnityEngine;
-// Swirling rings, sparks and light for the random portal and the underground exit.
+// Swirling rings, sparks and light for the random portal and the way back to the town.
 public class PortalFx : MonoBehaviour {
     Transform portal, exit; float nextSpark; Game hidden;
     static readonly Color Violet = new(.7f, .2f, 1), Pink = new(1, .2f, .8f);
@@ -58,10 +58,10 @@ public class PortalFx : MonoBehaviour {
         if (open && Time.time > closeAt) { open = false; nextOpen = Time.time + Random.Range(45, 75); }
         if (warning && Time.time > openAt) { warning = false; open = true; closeAt = Time.time + 6; }
         if (!open && !warning && Time.time > nextOpen) {
-            var all = System.Array.FindAll(FindObjectsOfType<Player>(), x => !x.IsBot);
+            var all = System.Array.FindAll(FindObjectsOfType<Player>(), x => !x.IsBot && Zones.Town(x.transform.position));
             var p = all.Length > 0 ? all[Random.Range(0, all.Length)] : null;
             const int solid = ~(1 << 2);
-            if (p && p.transform.position.y > -3) {
+            if (p) {
                 var chest = p.transform.position; var dir = p.transform.forward;
                 if (!Physics.Raycast(chest, dir, 4.5f, solid, QueryTriggerInteraction.Ignore)
                     && Physics.Raycast(chest + dir * 4, Vector3.down, out var floor, 4, solid, QueryTriggerInteraction.Ignore)) {
@@ -82,7 +82,7 @@ public class PortalFx : MonoBehaviour {
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p.IsBot || !p.IsSpawned) continue;
             if (!due.TryGetValue(p.NetworkObjectId, out var when)) due[p.NetworkObjectId] = when = played + Random.Range(SurpriseFrom, SurpriseTo);
-            if (when < 0 || played < when || p.transform.position.y < -3) continue; // already underground: wait
+            if (when < 0 || played < when || !Zones.Town(p.transform.position)) continue; // already away: wait
             due[p.NetworkObjectId] = -1;
             p.AmbushClientRpc();
         }
@@ -95,6 +95,7 @@ public class PortalFx : MonoBehaviour {
         var ps = Fx.Particles(t.position, Violet, .3f, 3, 1.2f, 1.8f);
         ps.Emit(60); Destroy(ps.gameObject, 2);
     }
+    static string LocalPlace() { foreach (var p in FindObjectsOfType<Player>()) if (p.IsLocal) return Zones.Exit(p.transform.position); return null; }
     void Update() {
         var g = Game.I;
         Warning(g);
@@ -106,7 +107,7 @@ public class PortalFx : MonoBehaviour {
             if (disc && disc.TryGetComponent<Renderer>(out var r)) { r.enabled = false; hidden = g; }
         }
         if (open) { portal.position = g.portalPos.Value + Vector3.up * .15f; Spin(portal); }
-        exit.position = Game.Mark("UndergroundExit") + Vector3.down * .8f; Spin(exit);
+        exit.position = Game.Mark(LocalPlace() ?? "UndergroundExit") + Vector3.down * .8f; Spin(exit);
         if (Time.time < nextSpark) return;
         nextSpark = Time.time + .4f;
         foreach (var t in new[] { portal, exit })

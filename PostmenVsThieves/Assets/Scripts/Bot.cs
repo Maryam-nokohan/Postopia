@@ -23,8 +23,6 @@ public partial class Player {
         bool playing = g.running.Value && g.endTime.Value - g.Now <= g.matchSeconds; // waits out the intro
         if (!playing) { route.Clear(); BotMove(Vector3.zero, false); botLastPos = transform.position; return; }
 
-        if (Vector3.Distance(transform.position, Game.Mark("UndergroundExit")) < 2.5f) { Teleport(Game.Mark("ExitReturn")); route.Clear(); return; }
-
         var goal = BotGoal(out var opponent);
         if (opponent) BotAttack(g, opponent);
         else botInReachSince = -1;
@@ -40,11 +38,10 @@ public partial class Player {
         opponent = null;
         float best = float.MaxValue;
         foreach (var p in FindObjectsOfType<Player>()) {
-            if (p.IsPostman == IsPostman || !p.carrying.Value) continue;
+            if (p.IsPostman == IsPostman || !p.carrying.Value || !Near(p)) continue;
             float d = Vector3.Distance(p.transform.position, transform.position);
             if (d < best) { best = d; opponent = p; }
         }
-        if (transform.position.y < -5) return Game.Mark("UndergroundExit");
 
         if (IsPostman) {
             if (carrying.Value) return Game.Mark("Delivery_" + Game.I.target.Value);

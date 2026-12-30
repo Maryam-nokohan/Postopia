@@ -11,19 +11,19 @@ public partial class Player {
     string GoalMark => IsPostman ? (carrying.Value ? "Delivery_" + Game.I.target.Value : "PostOffice") : carrying.Value ? "Garage" : null;
     Vector3 GoalPos {
         get {
-            if (transform.position.y < -5) return Game.Mark("UndergroundExit");
+            if (Zones.Exit(transform.position) is string exit) return Game.Mark(exit);
             if (GoalMark != null) return Game.Mark(GoalMark);
             if (FindLoose(out var drop)) return drop;
             var best = Game.Mark("PostOffice"); float near = float.MaxValue; // nearest postman you can actually attack
             foreach (var p in FindObjectsOfType<Player>()) {
-                if (!p.IsPostman || !p.carrying.Value || p.Safe) continue;
+                if (!p.IsPostman || !p.carrying.Value || p.Safe || !Near(p)) continue;
                 float d = Vector3.Distance(transform.position, p.transform.position);
                 if (d < near) { near = d; best = p.transform.position; }
             }
             return best;
         }
     }
-    string Goal => transform.position.y < -5 ? "Find the exit" : IsPostman ? (carrying.Value ? $"Deliver {ParcelName(parcel.Value)}  +{DeliveryPoints(parcel.Value)}" : "Get a package")
+    string Goal => Zones.Exit(transform.position) != null ? "Find the exit" : IsPostman ? (carrying.Value ? $"Deliver {ParcelName(parcel.Value)}  +{DeliveryPoints(parcel.Value)}" : "Get a package")
         : carrying.Value ? "To your Garage" : "Steal a package";
     void OnDisable() { if (map) { Destroy(map.gameObject); CloseMapAll(); } OnDisableHazards(); }
 
@@ -36,7 +36,8 @@ public partial class Player {
         Fill(new Rect(p.x / s - 6, (Screen.height - p.y) / s - 6, 12, 12), c);
     }
     // opponents you can see: everyone on the small map, otherwise the carrier or traced thieves
-    bool Spotted(Player p) => p.IsPostman != IsPostman && (Arena.Small || p.carrying.Value || (Tracking && !p.IsPostman));
+    bool Near(Player p) => Zones.Same(transform.position, p.transform.position); // in the same part of the world
+    bool Spotted(Player p) => p.IsPostman != IsPostman && Near(p) && (Arena.Small || p.carrying.Value || (Tracking && !p.IsPostman));
     // a label over an opponent, pinned to the screen edge when they are out of view
     void Marker(Player p, float W, float H) {
         var v = cam.WorldToViewportPoint(p.transform.position + Vector3.up * 1.4f);
@@ -56,6 +57,7 @@ public partial class Player {
             Box(new Rect(0, 0, mid * 2, H), new Color(.6f, .3f, 1, .45f + Mathf.Sin(Time.time * 8) * .15f), 0, 22);
             Words(new Rect(mid - 200, H / 2 - 190, 400, 60), "DIZZY!", 46, new Color(1, .85f, .2f));
         }
+        if (Clinger.Aiming(this)) Words(new Rect(mid - 350, H / 2 - 120, 700, 80), "DODGE!  KEEP MOVING!", 56, new Color(1, .35f, .3f));
         if (Incoming()) Words(new Rect(mid - 350, H / 2 - 120, 700, 80), "DODGE!  JUMP!", 64, new Color(1, .35f, .3f));
         if (FindLoose(out var drop)) Card(new Rect(mid - 230, 140, 460, 34), $"PACKAGE LOOSE  {Vector3.Distance(transform.position, drop):0} m  -  GRAB IT!", new Color(.6f, 1, .1f), 20);
         if (carrying.Value) return;
@@ -86,7 +88,8 @@ public partial class Player {
             Dot(p.transform.position, Color.red);
             if (p.carrying.Value && (!closest || Vector3.Distance(transform.position, p.transform.position) < Vector3.Distance(transform.position, closest.transform.position))) closest = p;
         }
-        if (closest) Marker(closest, W, H);
+        if (Vision) VisionHud(mid, W, H);
+        else if (closest) Marker(closest, W, H);
         if (!Jammed && FindLoose(out var lost)) Dot(lost, Color.yellow);
         if (!Jammed && g.portalOn.Value) Dot(g.portalPos.Value, Color.magenta);
         if (flag.HasValue && !Jammed) {

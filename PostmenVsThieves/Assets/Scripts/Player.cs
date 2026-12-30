@@ -89,7 +89,9 @@ public partial class Player : NetworkBehaviour {
         BumpTick();
         if (IsBot) { if (IsServer) BotUpdate(g); return; }
         if (!IsOwner) return;
+        VisionVisual(); SinkUpdate();
         GoalArt();
+        if (AmbushUpdate(g)) return;
         ReadInput();
         ResultCursor();
         if (paused) { PausedIdle(); return; }
@@ -98,7 +100,7 @@ public partial class Player : NetworkBehaviour {
         EndStruggleView();
         if (InTongueFight) { TongueUpdate(); return; }
         EndTongueView();
-        GadgetUpdate();
+        LaptopUpdate();
         BagUpdate();
         if (IsServer && !g.running.Value && startPressed) g.StartMatch();
         if (g.running.Value && !wasRunning) { StartCoroutine(Cinematic()); Say(IsPostman ? "Fetch a package at the Post Office!" : "Stone a postman, then tongue their package!"); }
@@ -140,14 +142,15 @@ public partial class Player : NetworkBehaviour {
         if (laptopOut) v *= .35f;
         LungeSteer(ref dir, ref v);
         cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
-        if (transform.position.y < -70) Teleport(Spawn);
+        if (transform.position.y < -70 && transform.position.y > TheSink.Y + 60) Teleport(Spawn); // fell out of the city
     }
     void Portals(Game g) {
         if (Time.time < portalLock) return;
         var flat = transform.position - g.portalPos.Value; float height = Mathf.Abs(flat.y - 1); flat.y = 0;
-        if (g.portalOn.Value && flat.magnitude < 1.4f && height < 2) Go("UndergroundSpawn", "A portal! Find the glowing exit.");
-        else if (Vector3.Distance(transform.position, Game.Mark("UndergroundExit")) < 2.5f) Go("ExitReturn", "Back in the city!");
+        if (g.portalOn.Value && flat.magnitude < 1.4f && height < 2) GoAway();
+        else if (Zones.Exit(transform.position) is string exit && Vector3.Distance(transform.position, Game.Mark(exit)) < 2.5f) Go("ExitReturn", "Back in the city!");
     }
+    void GoAway() { var mark = Zones.Random(out var say); Go(mark, say); } // The Sink or downtown
     void Go(string mark, string say) { Teleport(Game.Mark(mark)); portalLock = Time.time + 3; WarpFx(); Say(say); }
 
     // ---------- server ----------

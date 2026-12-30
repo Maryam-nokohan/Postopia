@@ -6,7 +6,7 @@ public static class Arena {
 
     public static bool Small => Game.I && Game.I.smallMap.Value;
 
-    public static int NextDelivery() => Small ? Deliveries[Random.Range(0, Deliveries.Length)] : Random.Range(0, 8);
+    public static int NextDelivery() => Small ? Deliveries[Random.Range(0, Deliveries.Length)] : Zones.NextDelivery();
 
     // how far to push a player back inside the area (surface only)
     public static Vector3 Correction(Vector3 p) {
