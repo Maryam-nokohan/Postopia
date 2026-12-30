@@ -65,6 +65,21 @@ public partial class Player {
         }
     }
 
+    // puts you beside the nearest tall wall around your home, half facing it
+    void VisitWall() {
+        Travel(IsPostman ? "PostOffice" : "Garage");
+        RaycastHit best = default; bool found = false;
+        for (int i = 0; i < 16; i++) {
+            var dir = Quaternion.Euler(0, i * 22.5f, 0) * Vector3.forward;
+            if (FindWall(dir, 40, out var h) && h.distance > 2 && Physics.Raycast(transform.position + Vector3.up * 2, dir, h.distance + .5f, ~(1 << 2), QueryTriggerInteraction.Ignore)
+                && (!found || h.distance < best.distance)) { best = h; found = true; }
+        }
+        if (!found) return;
+        var n = Vector3.ProjectOnPlane(best.normal, Vector3.up).normalized;
+        Teleport(Ground(best.point + n));
+        transform.rotation = Quaternion.LookRotation((Vector3.Cross(Vector3.up, n) - n * .5f).normalized);
+    }
+
     void BuildLessons(Game g) {
         lessons = new();
         bool Moved() => Vector3.Distance(origin, transform.position) > 6;
@@ -94,6 +109,8 @@ public partial class Player {
                 () => Array.Exists(ClawStation.All, s => s.buyer == NetworkObjectId && s.prize != Item.None), () => VisitMachine());
             Add("E:TAKE IT", "Wait for the prize to drop, then press E again to take it into your bag.", () => bag.Value != bagMark, () => bagMark = bag.Value);
             Add("TAB:HOLD|point:POINT AT DRINK|TAB:LET GO", "A boost drink for you. HOLD TAB, point at it with the mouse, then let go.", () => fastUntil.Value > g.Now, () => Change(Item.EnergyDrink, 1));
+            Add("TAB:HOLD|point:POINT AT GUM|TAB:LET GO", "SHIELD GUM: chew it for 8 seconds of safety. Stones bounce off and you walk over sticky gum. HOLD TAB, point, let go.",
+                () => Shielded, () => { Fresh(this); Change(Item.BubbleGum, 1); });
             Add("Q:HOLD DOWN", "A frog jammed your signal! HOLD Q until the laptop finishes un-hacking.", () => g.jamUntil.Value == 0,
                 () => g.jamUntil.Value = g.Now + 600);
         } else {
@@ -120,7 +137,19 @@ public partial class Player {
                 () => { Fresh(this); Change(Item.Chips, 1); });
             Add("TAB:HOLD|point:POINT AT PHONE|TAB:LET GO", "Now the jammer phone. HOLD TAB, point at it, let go, and watch them get lost.", () => g.jamUntil.Value > g.Now,
                 () => { g.deliveries.Value = 3; g.phoneReady.Value = 0; Change(Item.Phone, 1); });
+            Add("TAB:HOLD|point:POINT AT GUM|TAB:LET GO", "STICKY GUM! Face the stork from a few steps away, then HOLD TAB, point at the gum, let go. It glues postmen down.",
+                () => partner.stickyUntil.Value > g.Now,
+                () => { Fresh(this); Fresh(partner); partner.stickyUntil.Value = 0; Bring(4); Change(Item.StickyGum, 1); retryAt = Time.time + 6; },
+                () => { // missed: another piece
+                    if (Time.time < retryAt || item.Value != 0 || Count(Item.StickyGum) > 0) return;
+                    retryAt = Time.time + 6; Change(Item.StickyGum, 1);
+                });
         }
+        Add("TAB:HOLD|point:POINT AT SHOES|TAB:LET GO", "MAGNETIC SHOES! HOLD TAB, point at them, let go. One pair lasts 40 seconds. Get more from your machine.",
+            () => ShoesOn, () => { Fresh(this); if (!ShoesOn) Change(Item.Shoes, 1); });
+        Add("SPACE:JUMP|wasd:RUN", "Jump next to the wall, then hold W and run along it! SPACE leaps off. The clock on your shoes keeps ticking.",
+            () => onWall && ran > 1.5f, () => { shoesUntil.Value = g.Now + ShoeTime; ResetShoes(); VisitWall(); },
+            () => { if (!ShoesOn) shoesUntil.Value = g.Now + ShoeTime; });
         Add("A:LEFT|SPACE:JUMP|D:RIGHT", "DOWNTOWN! When a cowboy grabs on, press the key that lights up: A, SPACE or D.",
             () => (saw && !struggle.Value) || Zones.Town(transform.position),
             () => { Fresh(this); Travel("Delivery_4"); Give(this); }, () => saw |= struggle.Value);

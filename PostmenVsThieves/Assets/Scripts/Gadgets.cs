@@ -63,7 +63,7 @@ public partial class Player {
         SetBag(false);
         if (!Game.I.running.Value) return;
         if (i == Item.Shoes) {
-            if (shoesArmed || onWall) Say("Your shoes are already on.");
+            if (ShoesOn) Say("Your shoes are already on.");
             else UseShoesServerRpc();
         } else if (item.Value != 0) Say("Still using the last one...");
         else { brandUses++; Say($"{Brands.Name(i)}: {Brands.Hint(i)}"); UseItemServerRpc(i, aimDir); }
@@ -162,13 +162,14 @@ public partial class Player {
     bool GadgetInHand => (gadgetArms ? gadgetArms : gadgetArms = cam.GetComponentInChildren<FrogGadgets>()) && gadgetArms.Busy;
     bool HasGadgetArms => cam && cam.GetComponentInChildren<FrogGadgets>();
     [ServerRpc] void UseShoesServerRpc() {
-        if (!Game.I.running.Value || Count(Item.Shoes) < 1) return;
+        if (!Game.I.running.Value || ShoesOn || Count(Item.Shoes) < 1) return;
         Change(Item.Shoes, -1);
+        shoesUntil.Value = Game.I.Now + ShoeTime;
         ArmShoesClientRpc();
     }
     [ClientRpc] void ArmShoesClientRpc() {
         if (!IsLocal) return;
-        shoesArmed = true; Say("Shoes on! Walk into a wall.");
+        ResetShoes(); Sound.Play("shoes_on"); Say("Shoes on! Jump next to a wall to run on it.");
     }
     [ServerRpc] void UseItemServerRpc(Item used, Vector3 aim) {
         if (used == Item.None || used == Item.Shoes || usingItem || !Game.I.running.Value || Count(used) < 1) return;
@@ -265,7 +266,7 @@ public partial class Player {
     }
     void GadgetServerTick(Game g) {
         if (!g.running.Value) {
-            credits.Value = StartCredits; bag.Value = 0; item.Value = 0; hadShoes = false; usingItem = false; plays = 0;
+            credits.Value = StartCredits; shoesUntil.Value = 0; bag.Value = 0; item.Value = 0; hadShoes = false; usingItem = false; plays = 0;
             shieldUntil.Value = trackUntil.Value = visionUntil.Value = 0; payAt = 0;
             return;
         }
@@ -286,64 +287,6 @@ public partial class Player {
                 : wait > 0 ? $"Phone network {wait:0} s" : "Phone in the shop!", Brands.Tint(Item.Phone), 18);
         }
         if (prompt != null) Card(new Rect(mid - 230, H / 2 + 40, 460, 48), prompt, Color.white, 22);
-        if (shoesArmed || onWall) Card(new Rect(mid + 225, H - 90, 320, 60), onWall ? $"WALL WALK {Mathf.Max(0, wallUntil - Time.time):0} s\nSPACE: jump off" : "SHOES ON\nwalk into a wall", Brands.Tint(Item.Shoes), 17);
-    }
-    // ---------- magnetic shoes: walk ON a wall, one use ----------
-    const float WallTime = 8, WallEye = .9f;
-    bool shoesArmed, onWall; float wallUntil, camEase = 1;
-    Vector3 wallNormal, heading; Quaternion camFrom;
-
-    bool FindWall(Vector3 dir, float reach, out RaycastHit hit) =>
-        Physics.Raycast(transform.position, dir, out hit, reach, ~(1 << 2), QueryTriggerInteraction.Ignore)
-        && Mathf.Abs(hit.normal.y) < .3f && hit.collider.name != "Edge"
-        && !hit.collider.GetComponentInParent<Player>() && !hit.collider.GetComponentInParent<Mover>();
-    void EaseCamera() { camFrom = cam.transform.rotation; camEase = 0; }
-
-    // true while the wall is your floor: it replaces normal looking and walking
-    bool WallWalk() {
-        if (!onWall) {
-            if (!shoesArmed || Dizzy || !Game.I.running.Value || stick.y <= .2f || !FindWall(transform.forward, 1.2f, out var front)) return false;
-            wallNormal = Vector3.ProjectOnPlane(front.normal, Vector3.up).normalized; heading = Vector3.up;
-            EaseCamera(); shoesArmed = false; onWall = climbing = true; wallUntil = Time.time + WallTime;
-            pitch = 0; vy = 0; knock = Vector3.zero;
-            cc.Move(Vector3.up * .6f);
-        }
-        if (jumpPressed) { EndWallWalk(wallNormal * 9 + Vector3.up * 6, true); return false; }
-        if (Dizzy || Lunging || !Game.I.running.Value || Time.time > wallUntil) { EndWallWalk(wallNormal * 3, true); return false; }
-        if (!FindWall(-wallNormal, 1.4f, out _)) { EndWallWalk(-wallNormal * 8 + Vector3.up * 7, false); return false; } // over the edge
-
-        if (Cursor.lockState == CursorLockMode.Locked) {
-            heading = Quaternion.AngleAxis(Input.GetAxis("Mouse X") * Sensitivity, wallNormal) * heading;
-            pitch = Mathf.Clamp(pitch - Input.GetAxis("Mouse Y") * Sensitivity, -80, 80);
-        }
-        var right = Vector3.Cross(wallNormal, heading);
-        var move = Vector3.ClampMagnitude(right * stick.x + heading * stick.y, 1) * speed * ParcelSpeed;
-        cc.Move((move - wallNormal * 3) * Time.deltaTime); // the second part keeps your feet on the wall
-        // walked back down to the street
-        if (move.y < -1 && Physics.Raycast(transform.position, Vector3.down, 1.3f, ~(1 << 2), QueryTriggerInteraction.Ignore)) { EndWallWalk(Vector3.zero, true); return false; }
-
-        var upright = Quaternion.LookRotation(heading, wallNormal);
-        transform.rotation = upright; // so other players see you sideways too
-        camEase = Mathf.MoveTowards(camEase, 1, Time.deltaTime * 4);
-        cam.transform.position = transform.position + wallNormal * WallEye;
-        cam.transform.rotation = Quaternion.Slerp(camFrom, upright * Quaternion.Euler(pitch, 0, 0), Mathf.SmoothStep(0, 1, camEase));
-        return true;
-    }
-    void EndWallWalk(Vector3 push, bool faceOut) {
-        if (!onWall) return;
-        EaseCamera(); onWall = climbing = false;
-        var face = Vector3.ProjectOnPlane(heading, Vector3.up);
-        if (face.magnitude < .7f) face = faceOut ? wallNormal : -wallNormal;
-        transform.rotation = Quaternion.LookRotation(face.normalized);
-        cam.transform.localPosition = Vector3.up * .7f;
-        pitch = 0; cam.transform.localEulerAngles = Vector3.zero;
-        vy = push.y; knock = new Vector3(push.x, 0, push.z);
-    }
-    // swings the view back smoothly after leaving a wall
-    void SettleCamera() {
-        if (camEase >= 1) return;
-        camEase = Mathf.MoveTowards(camEase, 1, Time.deltaTime * 4);
-        cam.transform.localEulerAngles = new Vector3(pitch, 0, 0);
-        cam.transform.rotation = Quaternion.Slerp(camFrom, cam.transform.rotation, Mathf.SmoothStep(0, 1, camEase));
+        ShoesHud(mid, H);
     }
 }
