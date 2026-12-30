@@ -8,7 +8,11 @@ public partial class Player {
     static float HudWidth => Screen.width / (Screen.height / 1080f);
 
     void TextStyle(int size) {
-        if (!sketchFont) sketchFont = Font.CreateDynamicFontFromOSFont(new[] { "Ink Free", "Segoe Print", "Comic Sans MS", "Arial" }, 32);
+        if (!sketchFont) { // only ask for a font this computer has: a missing one logs a warning for every text, every frame
+            var have = Font.GetOSInstalledFontNames();
+            string pick = System.Array.Find(new[] { "Ink Free", "Segoe Print", "Comic Sans MS" }, n => System.Array.IndexOf(have, n) >= 0) ?? "Arial";
+            sketchFont = Font.CreateDynamicFontFromOSFont(pick, 32);
+        }
         text ??= new GUIStyle(GUI.skin.label) { font = sketchFont, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
         text.fontSize = size;
     }
