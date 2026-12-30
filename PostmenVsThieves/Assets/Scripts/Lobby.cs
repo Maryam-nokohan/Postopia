@@ -144,10 +144,7 @@ public partial class Game {
             teamSize.Value = teamSize.Value >= 4 ? least : teamSize.Value + 1;
             GameMode.TeamSize = teamSize.Value;
         }
-        if (PostArt.Button(new Rect(1232, 112, 410, 64), smallMap.Value ? "MAP   SMALL" : "MAP   FULL CITY", 30, false, IsServer)) {
-            GameMode.SmallMap = smallMap.Value = !smallMap.Value; target.Value = Arena.NextDelivery();
-        }
-        if (PostArt.Button(new Rect(1232, 194, 410, 64), "FILL WITH BOTS   " + (fillBots.Value ? "ON" : "OFF"), 30, false, IsServer)) fillBots.Value = !fillBots.Value;
+        if (PostArt.Button(new Rect(1232, 112, 410, 64), "FILL WITH BOTS   " + (fillBots.Value ? "ON" : "OFF"), 30, false, IsServer)) fillBots.Value = !fillBots.Value;
 
         if (stage) { NamePlates(0, me); NamePlates(1, me); }
         SideButton(0, new Rect(60, 790, 420, 96), me);

@@ -40,7 +40,7 @@ namespace Postopia
         Color Team => Blue;
         static readonly Rect TutorialRect = new Rect(34,836,300,76);
         static readonly Rect ExitRect = new Rect(1448,836,190,76);
-        int Count => page == Page.Home ? 6 : page == Page.Solo || page == Page.Multi || page == Page.Settings ? 4 :
+        int Count => page == Page.Home ? 6 : page == Page.Settings ? 4 :
                      page == Page.Run || page == Page.Score || page == Page.Join ? 2 :
                      page == Page.Missing || page == Page.Name || page == Page.Help || page == Page.Credits ? 1 : 3;
         float Scale => Mathf.Min(Screen.width/(float)W, Screen.height/(float)H);
@@ -195,13 +195,11 @@ namespace Postopia
                 case Page.Play: if(focus==0) Enter(Launch.Single); else Show(Page.Multi); break;
                 case Page.Solo:
                     if(focus==0) Enter(Launch.Single);
-                    else if(focus==1) GameMode.TeamSize=GameMode.TeamSize%4+1;
-                    else GameMode.SmallMap=!GameMode.SmallMap;
+                    else GameMode.TeamSize=GameMode.TeamSize%4+1;
                     break;
                 case Page.Multi:
                     if(focus==0) Enter(Launch.Host);
-                    else if(focus==1) Show(Page.Join);
-                    else GameMode.SmallMap=!GameMode.SmallMap;
+                    else Show(Page.Join);
                     break;
                 case Page.Join: if(GameMode.HostIp.Length>0) Enter(Launch.Join); break;
                 case Page.Score: StampRush(); break;
@@ -319,7 +317,6 @@ namespace Postopia
             Label(new Rect(472,128,728,61),"POSTOPIA",27,Color.white);
             for(int i=0;i<30;i++) Box(new Rect(495+23*i,794,12,4),Ink);
             string title="",note="",a="",b="",c="";
-            string map="MAP    "+(GameMode.SmallMap?"SMALL (NO DOWNTOWN)":"FULL CITY");
             int selected=-1;
             switch(page)
             {
@@ -360,10 +357,10 @@ namespace Postopia
                     a="SINGLE PLAYER"; b="MULTIPLAYER"; break;
                 case Page.Solo:
                     title="SINGLE PLAYER"; note="You play for the "+(IsThief?"THIEVES":"POSTMEN")+". Switch in CREW.";
-                    a="START"; b="PLAYERS PER TEAM    "+GameMode.TeamSize; c=map; break;
+                    a="START"; b="PLAYERS PER TEAM    "+GameMode.TeamSize; break;
                 case Page.Multi:
                     title="MULTIPLAYER"; note="Pick your side in the crew lobby.";
-                    a="HOST"; b="JOIN"; c=map; break;
+                    a="HOST"; b="JOIN"; break;
                 case Page.Name:
                     title="YOUR NAME"; note="Type a name, up to 12 characters.";
                     Box(new Rect(537,380,598,66),Ink);

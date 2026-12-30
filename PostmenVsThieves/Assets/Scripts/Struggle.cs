@@ -125,7 +125,7 @@ public partial class Player {
         if (jumpPressed && cc.isGrounded) vy = jump * .8f;
         vy -= gravity * Time.deltaTime;
         var walk = Vector3.ClampMagnitude(transform.right * stick.x + transform.forward * stick.y, 1) * speed * StruggleWalk;
-        cc.Move((walk + yank + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
+        cc.Move((walk + yank + Vector3.up * vy) * Time.deltaTime);
         yank *= Mathf.Exp(-7 * Time.deltaTime);
 
         // turn to face the cowboy

@@ -52,7 +52,7 @@ public partial class Player {
         }
 
         if (IsPostman) {
-            if (carrying.Value) return Game.Mark("Delivery_" + Game.I.target.Value);
+            if (carrying.Value) return Game.Mark("Delivery_" + drop.Value);
             if (opponent && best < 40) return opponent.transform.position; // take it back
             return Game.Mark("PostOffice");
         }
@@ -138,7 +138,7 @@ public partial class Player {
         if (jumpNow && cc.isGrounded && stickyUntil.Value <= Game.I.Now) vy = jump;
         vy -= gravity * Time.deltaTime;
         LungeSteer(ref dir, ref v);
-        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
+        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime);
         if (transform.position.y < -70) Teleport(Spawn);
     }
 

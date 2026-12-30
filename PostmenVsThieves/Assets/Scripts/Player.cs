@@ -149,7 +149,7 @@ public partial class Player : NetworkBehaviour {
         if (Time.time < ladderUntil && stick.y > .2f) vy = 4; // walk into a ladder to climb it
         if (laptopOut) v *= .35f;
         LungeSteer(ref dir, ref v);
-        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime + Arena.Correction(transform.position));
+        cc.Move((dir * v + Vector3.up * vy) * Time.deltaTime);
         if (transform.position.y < -70 && transform.position.y > TheSink.Y + 60) Teleport(Spawn); // fell out of the city
     }
     void Portals(Game g) {

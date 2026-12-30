@@ -8,8 +8,8 @@ public partial class Game : NetworkBehaviour {
     public const float RushSeconds = 60; // last minute: every score counts double
     public bool Rush => running.Value && endTime.Value - Now <= RushSeconds;
     public const float Intro = 7;
-    public NetworkVariable<int> postScore = new(), thiefScore = new(), target = new(1);
-    public NetworkVariable<bool> smallMap = new(), running = new(), portalOn = new(), portalWarn = new();
+    public NetworkVariable<int> postScore = new(), thiefScore = new();
+    public NetworkVariable<bool> running = new(), portalOn = new(), portalWarn = new();
     public NetworkVariable<double> endTime = new(), jamUntil = new(), phoneReady = new();
     public NetworkVariable<int> deliveries = new(); // this match: unlocks the thieves' phone
     public NetworkVariable<Vector3> portalPos = new();
@@ -24,23 +24,21 @@ public partial class Game : NetworkBehaviour {
     public override void OnNetworkSpawn() {
         I = this;
         Shop.Build();
-        if (IsServer) { smallMap.Value = !GameMode.Tutorial && GameMode.SmallMap; target.Value = Arena.NextDelivery(); }
         portal = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Destroy(portal.GetComponent<Collider>());
         portal.transform.localScale = new Vector3(3, .05f, 3);
         portal.GetComponent<Renderer>().material.color = Color.magenta;
         LobbySpawn();
     }
-    public override void OnNetworkDespawn() { if (goldenProp) Destroy(goldenProp); if (goldenBeam) Destroy(goldenBeam.gameObject); LobbyDespawn(); Arena.Apply(false); Destroy(portal); I = null; }
+    public override void OnNetworkDespawn() { if (goldenProp) Destroy(goldenProp); if (goldenBeam) Destroy(goldenBeam.gameObject); LobbyDespawn(); Destroy(portal); I = null; }
     public void StartMatch() {
-        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; phoneReady.Value = 0; deliveries.Value = 0; target.Value = Arena.NextDelivery();
+        postScore.Value = thiefScore.Value = 0; jamUntil.Value = 0; phoneReady.Value = 0; deliveries.Value = 0; DealDrops();
         endTime.Value = Now + matchSeconds + Intro; running.Value = true;
         StartStory();
         foreach (var p in FindObjectsOfType<Player>()) { p.carrying.Value = false; p.leaking.Value = false; p.ResetTheft(); p.RespawnClientRpc(); }
     }
     void Update() {
         if (GameMode.Tutorial && IsServer && inLobby.Value && members.Count > 0) { matchSeconds = 3600; BeginMatch(); }
-        Arena.Apply(smallMap.Value);
         portal.SetActive(portalOn.Value); portal.transform.position = portalPos.Value;
         GoldenVisual();
         if (!IsServer || !running.Value) return;
@@ -51,13 +49,13 @@ public partial class Game : NetworkBehaviour {
             var pos = p.transform.position;
             if (p.IsPostman) {
                 if (!p.carrying.Value && Near(pos, "PostOffice", 4)) p.PickUp();
-                else if (p.carrying.Value && Near(pos, "Delivery_" + target.Value, 2.5f)) {
+                else if (p.carrying.Value && Near(pos, "Delivery_" + p.drop.Value, 2.5f)) {
                     int what = p.parcel.Value, bonus = Mathf.Min(p.streak.Value, 1) + (p.relayed.Value ? 1 : 0);
                     int points = (Mathf.Max(1, Player.DeliveryPoints(what) - (what == (int)Parcel.Chips || what == (int)Parcel.Golden ? 0 : p.sips.Value)) + bonus) * (Rush ? 2 : 1);
                     p.carrying.Value = false; p.streak.Value++; deliveries.Value++; p.credits.Value += Player.DeliveryCredits(what);
                     Explain(p, $"DELIVERED! +{points} points{(bonus > 0 ? " with bonus" : "")}. Streak x{p.streak.Value}");
                     Note(what == (int)Parcel.Golden ? 6 : 1, p, $"{p.storyName} delivered the {Player.ParcelName(what)} for {points}", Stat.None);
-                    postScore.Value += points; target.Value = Arena.NextDelivery();
+                    postScore.Value += points; NewDrop(p);
                 }
             } else if (p.carrying.Value && Near(pos, "Garage", 4)) { int points = Player.StashPoints(p.parcel.Value) * (Rush ? 2 : 1); Note(p.parcel.Value == (int)Parcel.Golden ? 6 : 1, p, $"{p.storyName} stashed the {Player.ParcelName(p.parcel.Value)} for {points}", Stat.None); p.carrying.Value = false; thiefScore.Value += points; p.credits.Value += 30; Explain(p, $"Stashed in your Garage! +{points} points."); }
             if (p.carrying.Value && p.shieldUntil.Value < Now)

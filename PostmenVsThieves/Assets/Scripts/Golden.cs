@@ -22,9 +22,7 @@ public partial class Game {
         if (Now >= goldenNext && !GameMode.Tutorial) {
             goldenNext += GoldenEvery;
             if (!GoldenInPlay()) {
-                int spot = Arena.NextDelivery();
-                for (int i = 0; i < 8 && spot == target.Value; i++) spot = Arena.NextDelivery();
-                PlaceGolden(Mark("Delivery_" + spot) + Vector3.up);
+                PlaceGolden(Mark("Delivery_" + GoldenSpot()) + Vector3.up);
                 GoldenClientRpc("A GOLDEN PARCEL APPEARED! 6 points for either side!");
             }
         }
@@ -32,6 +30,7 @@ public partial class Game {
         foreach (var p in FindObjectsOfType<Player>()) {
             if (p.carrying.Value || p.Busy || p.Dizzy || Vector3.Distance(p.transform.position, goldenPos.Value) > 2.5f) continue;
             goldenOut.Value = false; p.TakeGolden();
+            if (p.IsPostman && Near(goldenPos.Value, "Delivery_" + p.drop.Value, 3)) NewDrop(p); // not delivered on the spot
             GoldenClientRpc($"{p.storyName} HAS THE GOLDEN PARCEL!");
             Note(3, p, $"{p.storyName} grabbed the Golden Parcel", Stat.None);
             break;

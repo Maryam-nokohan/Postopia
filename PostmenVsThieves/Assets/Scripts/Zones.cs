@@ -5,7 +5,6 @@ using UnityEngine;
 public static class Zones {
     public const float Border = -232;          // downtown is south of this line
     const float Thick = 4, Tall = 60;
-    const int TownDeliveries = 4;              // Delivery_0..3 are in the town, 4..7 downtown
     static readonly Color Neon = new(.75f, .3f, 1);
 
     public static bool Sink(Vector3 p) => p.y < -5;
@@ -24,7 +23,6 @@ public static class Zones {
         say = "DOWNTOWN! Cowboys live here. Find the glowing exit.";
         return "Delivery_" + new[] { 4, 5, 7 }[UnityEngine.Random.Range(0, 3)];
     }
-    public static int NextDelivery() => UnityEngine.Random.Range(0, TownDeliveries); // nobody can walk downtown
 
     // ---------- called once by Globe, before it cuts and copies the city ----------
     public static void Build(Transform city) {

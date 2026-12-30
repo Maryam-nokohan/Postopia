@@ -14,7 +14,6 @@ public static class GameMode {
     public static bool Single;
     public static bool Tutorial, TutorialThief; // set by the Tutorial scene
     public static bool HumanPostman = true;
-    public static bool SmallMap = false;
     public static int TeamSize = 2;
     public static string HostIp = "";    // the join code typed in the menu
     public static string JoinCode;       // set while hosting

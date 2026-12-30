@@ -62,7 +62,7 @@ public partial class Player {
         Mark("PostOffice", new Color(.25f, .65f, 1), "Post Office", 20);
         if (!IsPostman) Mark("Garage", new Color(1, .3f, .35f), "Your Garage", 20);
         for (int i = 0; IsPostman && i < 4; i++) {
-            bool target = g && g.target.Value == i;
+            bool target = drop.Value == i;
             Mark("Delivery_" + i, target ? Color.green : new Color(.25f, .5f, .3f), target ? "DELIVER HERE" : "Drop " + (i + 1), target ? 22 : 12);
         }
         if (IsPostman) Mark("PostSpawn", Color.gray, "Your start", 10);

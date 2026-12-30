@@ -15,7 +15,7 @@ public partial class Player {
     void PausedIdle() {
         if (onWall || intro) return;
         vy = cc.isGrounded ? -2 : vy - gravity * Time.deltaTime;
-        cc.Move(Vector3.up * vy * Time.deltaTime + Arena.Correction(transform.position));
+        cc.Move(Vector3.up * vy * Time.deltaTime);
     }
     void PauseGui() {
         var g = Game.I;

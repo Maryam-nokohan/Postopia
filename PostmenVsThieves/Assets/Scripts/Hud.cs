@@ -8,7 +8,7 @@ public partial class Player {
         glitch = cam.gameObject.AddComponent<GlitchFx>();
     }
     void WarpFx() { if (glitch) glitch.warp = 1; }
-    string GoalMark => IsPostman ? (carrying.Value ? "Delivery_" + Game.I.target.Value : "PostOffice") : carrying.Value ? "Garage" : null;
+    string GoalMark => IsPostman ? (carrying.Value ? "Delivery_" + drop.Value : "PostOffice") : carrying.Value ? "Garage" : null;
     Vector3 GoalPos {
         get {
             if (Zones.Exit(transform.position) is string exit) return Game.Mark(exit);
@@ -37,7 +37,7 @@ public partial class Player {
     }
     // opponents you can see: everyone on the small map, otherwise the carrier or traced thieves
     bool Near(Player p) => Zones.Same(transform.position, p.transform.position); // in the same part of the world
-    bool Spotted(Player p) => p.IsPostman != IsPostman && Near(p) && (Arena.Small || p.carrying.Value || (Tracking && !p.IsPostman));
+    bool Spotted(Player p) => p.IsPostman != IsPostman && Near(p) && (p.carrying.Value || (Tracking && !p.IsPostman));
     // a label over an opponent, pinned to the screen edge when they are out of view
     void Marker(Player p, float W, float H) {
         var v = cam.WorldToViewportPoint(p.transform.position + Vector3.up * 1.4f);
