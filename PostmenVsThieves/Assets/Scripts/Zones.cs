@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 // Three separate places: the town, downtown, and The Sink under the city.
 // Only portals lead from the town to the other two, and they pick one at random. A glowing exit leads back.
@@ -15,8 +16,11 @@ public static class Zones {
     // the way back to the town from here; null when you are in the town
     public static string Exit(Vector3 p) => Sink(p) ? "UndergroundExit" : Downtown(p) ? "DowntownExit" : null;
     // where a portal drops you
+    // Trips come in shuffled pairs: one to The Sink and one downtown, in random order. So luck can't send you to the same place all match
+    static bool second, sinkNext;
     public static string Random(out string say) {
-        if (Arena.Small || UnityEngine.Random.value < .5f) { say = "THE SINK! Watch the monster. Find the glowing exit."; return "UndergroundSpawn"; }
+        sinkNext = second ? !sinkNext : UnityEngine.Random.value < .5f; second = !second;
+        if (sinkNext) { say = "THE SINK! Watch the monster. Find the glowing exit."; return "UndergroundSpawn"; }
         say = "DOWNTOWN! Cowboys live here. Find the glowing exit.";
         return "Delivery_" + new[] { 4, 5, 7 }[UnityEngine.Random.Range(0, 3)];
     }
@@ -33,24 +37,34 @@ public static class Zones {
         Wall(Border, "PORTALS ONLY"); Wall(Globe.MaxZ + Thick / 2, "ROAD CLOSED"); Wall(Globe.MinZ - Thick / 2, "ROAD CLOSED");
     }
 
-    // the drain stairs left holes in the road: close them with the same asphalt
+    // the drain stairs left holes in the road: close them
     static void Pave(Transform city) {
-        var geometry = city.Find("Geometry");
+        MeshFilter street = null; // the road you see; the floor you stand on is a plain slab hidden under it
+        foreach (Transform t in city.Find("Geometry"))
+            if (t.TryGetComponent<Renderer>(out var r) && r.sharedMaterial && r.sharedMaterial.name == "asphalt" && t.TryGetComponent<MeshFilter>(out var f)
+                && f.sharedMesh && f.sharedMesh.isReadable && (!street || r.bounds.size.x > street.GetComponent<Renderer>().bounds.size.x)) street = f;
+        var parts = new List<CombineInstance>();
+        if (street) parts.Add(new CombineInstance { mesh = street.sharedMesh, transform = Matrix4x4.identity });
+        else Debug.LogWarning("Zones: no asphalt street found, the old stair holes stay visible");
         foreach (Transform t in city) {
             if (t.name != "StairRamp" || !t.TryGetComponent<BoxCollider>(out var ramp)) continue;
             var b = ramp.bounds; t.gameObject.SetActive(false);
-            var size = new Vector3(11, .2f, 4); var at = new Vector3(b.max.x - 4.5f, 0, b.center.z);
-            Material road = null; float top = -.03f;
-            if (Physics.Raycast(at + new Vector3(0, 1.5f, -3.2f), Vector3.down, out var hit, 3, ~(1 << 2), QueryTriggerInteraction.Ignore)) {
-                top = hit.point.y; if (hit.collider.TryGetComponent<Renderer>(out var r)) road = r.sharedMaterial;
-            }
-            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube); slab.name = "RoadPatch"; slab.transform.SetParent(geometry);
-            slab.transform.position = new Vector3(at.x, top - size.y / 2 + .004f, at.z); slab.transform.localScale = size;
-            if (road) slab.GetComponent<Renderer>().sharedMaterial = road;
-            var mesh = slab.GetComponent<MeshFilter>().mesh; var v = mesh.vertices; var uv = new Vector2[v.Length]; // same texture grid as the street
-            for (int i = 0; i < v.Length; i++) { var w = slab.transform.TransformPoint(v[i]); uv[i] = new Vector2(w.x / 4, w.z / 4); }
-            mesh.uv = uv;
+            const float Long = 11, Wide = 4, Deep = .2f;
+            var at = new Vector3(b.max.x - 4.5f, 0, b.center.z);
+            if (Physics.Raycast(at + new Vector3(0, 1.5f, -3.2f), Vector3.down, out var hit, 3, ~(1 << 2), QueryTriggerInteraction.Ignore)) at.y = hit.point.y;
+            var floor = new GameObject("RoadPatch"); floor.transform.SetParent(city); floor.transform.position = at + Vector3.down * (Deep / 2);
+            floor.AddComponent<BoxCollider>().size = new Vector3(Long, Deep, Wide);
+            if (street) parts.Add(new CombineInstance { mesh = Tile(at, Long, Wide), transform = street.transform.worldToLocalMatrix });
         }
+        if (parts.Count < 2) return;
+        // part of the street mesh itself, so it gets exactly the same light: a separate piece shows as a tinted rectangle
+        var mesh = new Mesh { name = street.sharedMesh.name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        mesh.CombineMeshes(parts.ToArray(), true, true); street.sharedMesh = mesh;
+    }
+    static Mesh Tile(Vector3 at, float x, float z) {
+        var v = new[] { at + new Vector3(-x, 0, -z) / 2, at + new Vector3(-x, 0, z) / 2, at + new Vector3(x, 0, z) / 2, at + new Vector3(x, 0, -z) / 2 };
+        return new Mesh { vertices = v, normals = new[] { Vector3.up, Vector3.up, Vector3.up, Vector3.up }, triangles = new[] { 0, 1, 2, 0, 2, 3 },
+            uv = System.Array.ConvertAll(v, p => new Vector2(p.x / 4, p.z / 4)) }; // same texture grid as the street
     }
     static void RemoveCave(Transform city) {
         foreach (Transform t in city.Find("Geometry")) {

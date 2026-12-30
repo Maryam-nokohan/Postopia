@@ -8,9 +8,9 @@ public static class Arena {
 
     public static int NextDelivery() => Small ? Deliveries[Random.Range(0, Deliveries.Length)] : Zones.NextDelivery();
 
-    // how far to push a player back inside the area (surface only)
+    // how far to push a player back inside the area (town only: portals still lead downtown and to The Sink)
     public static Vector3 Correction(Vector3 p) {
-        if (!Small || p.y < -5) return Vector3.zero;
+        if (!Small || !Zones.Town(p)) return Vector3.zero;
         return new Vector3(Mathf.Clamp(p.x, MinX, MaxX) - p.x, 0, Mathf.Clamp(p.z, MinZ, MaxZ) - p.z);
     }
 
