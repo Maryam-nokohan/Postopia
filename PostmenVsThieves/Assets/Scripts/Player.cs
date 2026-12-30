@@ -187,24 +187,27 @@ public partial class Player : NetworkBehaviour {
         Fx.Stone(a, b, seconds);
     }
     System.Collections.IEnumerator Cinematic() {
-        intro = true;
-        var look = new GameObject("IntroCam").AddComponent<Camera>(); look.depth = 10;
-        var frogs = GetComponent<FrogVisual>();
-        Vector3 po = Game.Mark("PostOffice"), ga = Game.Mark("Garage");
-        po.y = ga.y = 0;
-        var cast = new[] {
-            frogs.Prop(po + new Vector3(-2, 0, 0), 90, true), frogs.Prop(ga + new Vector3(3, 0, 2), -90),
-            frogs.Prop(ga + new Vector3(3, 0, 0), -90), frogs.Prop(ga + new Vector3(3, 0, -2), -90) };
-        var gift = Fx.Block(PrimitiveType.Cylinder, null, Vector3.zero, new Vector3(.4f, .4f, .4f), Brands.Tint(Item.None), Brands.Logo(Item.None));
-        for (float t = 0; t < Game.Intro; t += Time.deltaTime) {
-            bool post = t < Game.Intro / 2; float k = post ? t / 3.5f : (t - 3.5f) / 3.5f;
-            look.transform.position = post ? Vector3.Lerp(po + new Vector3(10, 3, -7), po + new Vector3(4, 2, -3), k)
-                                           : Vector3.Lerp(ga + new Vector3(-10, 3, 0), ga + new Vector3(-4, 1.8f, 0), k);
-            look.transform.LookAt(post ? po + new Vector3(-2, 1.3f, 0) : ga + new Vector3(3, 1, 0));
-            gift.transform.position = Vector3.Lerp(po + new Vector3(-4, 1.6f, 0), po + new Vector3(-1.4f, 1.1f, 0), k * 2);
-            yield return null;
+        var game = Game.I;
+        double start = game.endTime.Value - game.matchSeconds - Game.Intro;
+        if (game.Now - start >= Game.Intro) yield break;
+        int birds = 0, frogs = 0;
+        foreach (var actor in FindObjectsByType<Player>(FindObjectsSortMode.None)) {
+            if (!actor.IsSpawned) continue;
+            if (actor.IsPostman) birds++;
+            else frogs++;
         }
-        Destroy(look.gameObject); Destroy(gift); foreach (var f in cast) Destroy(f);
-        intro = false;
+        var film = new GameObject("Match opening").AddComponent<MatchOpening>();
+        film.transform.SetParent(transform, true);
+        intro = true;
+        try {
+            film.Begin(GetComponent<FrogVisual>(), birds, frogs);
+            while (game && game.running.Value && game.Now - start < Game.Intro) {
+                film.Sample((float)(game.Now - start));
+                yield return null;
+            }
+        } finally {
+            intro = false;
+            if (film) Destroy(film.gameObject);
+        }
     }
 }

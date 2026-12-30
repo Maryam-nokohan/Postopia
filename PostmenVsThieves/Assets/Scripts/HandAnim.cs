@@ -20,6 +20,14 @@ public class HandAnim : MonoBehaviour {
     public void Play(Act a) { if (clipHold && a == Act.Pickup) return; shot = a; shotAt = Time.time; }
     Vector3 driveR, driveL; float driveUntil, driveWeight; // hand places set from outside (slingshot)
     public void Drive(Vector3 r, Vector3 l) { driveR = r; driveL = l; driveUntil = Time.time + .1f; }
+    // Points relative to the actor's feet, shared with props in the opening.
+    public void Reach(Vector3 right, Vector3 left) {
+        if (!rUp || !lUp || !rLow || !rEnd) return;
+        float unit = (Vector3.Distance(rUp.position, rLow.position) + Vector3.Distance(rLow.position, rEnd.position)) / .52f;
+        if (unit < .001f) return;
+        var eye = frame.InverseTransformPoint((rUp.position + lUp.position) * .5f) + Vector3.up * (.28f * unit);
+        Drive((right - eye) / unit, (left - eye) / unit);
+    }
     public bool Busy => shot != Act.None || (mover && mover.busy);
     public void Loop(Act a) { if (clipHold && a == Act.Hold) return; loop = a; loopUntil = Time.time + .1f; }
 

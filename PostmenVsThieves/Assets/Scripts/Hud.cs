@@ -77,7 +77,7 @@ public partial class Player {
         float s = Screen.height / 1080f, W = Screen.width / s, H = 1080, mid = W / 2;
         GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
         if (ResultOpen) { mapOpen = false; ResultHud(W, H); return; }
-        if (intro) { mapOpen = false; Card(new Rect(mid - 340, H - 130, 680, 60), $"Deliver the {Brands.Drink}... the thieves are ready!", Brands.Tint(Item.None), 26); return; }
+        if (intro) { mapOpen = false; return; }
         Color team = IsPostman ? new Color(.25f, .65f, 1) : new Color(1, .3f, .35f);
         if (struggle.Value) { StruggleHud(W, H); return; }
         if (InSnatch) { SnatchHud(W, H); return; }

@@ -16,7 +16,9 @@ public class Slingshot : MonoBehaviour {
     HandAnim hands; bool firstPerson, remote; float startAt = -100; Action<Vector3> onRelease;
     readonly List<(Transform bone, Quaternion rest)> bent = new();
     public Vector3 Muzzle => pouch.position;
-    float T => Time.time - startAt;
+    float introRelease = -1;
+    public void AimForIntro(float seconds) { introRelease = Time.time + seconds; startAt = introRelease - Release; }
+    float T => Time.time < introRelease ? Mathf.Lerp(0, Release, Mathf.Clamp01(1 - (introRelease - Time.time) / 1.55f)) : Time.time - startAt;
 
     public static Slingshot Create(GameObject root, Transform owner, Transform frame, bool firstPerson) {
         var s = root.AddComponent<Slingshot>();
